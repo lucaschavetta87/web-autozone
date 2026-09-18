@@ -3,8 +3,9 @@ import React, { useState } from 'react';
 import {
   FaShoppingCart, FaTimes, FaMinus, FaPlus,
   FaWhatsapp, FaStore, FaMotorcycle,
-  FaBoxOpen, FaFilePdf, FaCheck
+  FaBoxOpen, FaFilePdf
 } from 'react-icons/fa';
+import { supabase } from '../lib/supabase'; // 👈 Asegúrate de que la ruta a supabase sea correcta según tu proyecto
 
 interface Producto {
   id: number;
@@ -39,14 +40,13 @@ export default function CartSidebar({
   direccion, setDireccion
 }: CartSidebarProps) {
 
-  // Estados del formulario del Modal
   const [pasoCheckout, setPasoCheckout] = useState(false);
   const [nombreCliente, setNombreCliente] = useState('');
   const [telefonoCliente, setTelefonoCliente] = useState('');
   const [provincia, setProvincia] = useState('Mendoza');
   const [departamento, setDepartamento] = useState('');
+  const [guardando, setGuardando] = useState(false);
 
-  // ─── Estilos reutilizables (Estética Blanca/Clara) ──────────────────────
   const inputStyle: React.CSSProperties = {
     width: '100%', padding: '12px 16px', borderRadius: '12px',
     backgroundColor: '#f8fafc', border: '1px solid #cbd5e1',
@@ -65,17 +65,14 @@ export default function CartSidebar({
 
   const totalItems = carrito.reduce((acc, item) => acc + item.cantidad, 0);
 
-  // ─── Generación de PDF ─────────────────────────────────────────────
   const generarYDescargarPDF = async () => {
     try {
-      // Importación dinámica para evitar errores si no está instalado aún
       const { jsPDF } = await import('jspdf');
       const doc = new jsPDF();
 
-      // Configuración inicial
       doc.setFont("helvetica", "bold");
       doc.setFontSize(22);
-      doc.setTextColor(30, 41, 59); // Gris oscuro
+      doc.setTextColor(30, 41, 59);
       doc.text("DISTRIBUIDORA INDIA", 105, 25, { align: 'center' });
 
       doc.setFontSize(14);
@@ -83,12 +80,10 @@ export default function CartSidebar({
       doc.setTextColor(100, 116, 139);
       doc.text("Comprobante de Pedido", 105, 35, { align: 'center' });
 
-      // Línea divisoria
       doc.setDrawColor(203, 213, 225);
       doc.setLineWidth(0.5);
       doc.line(20, 42, 190, 42);
 
-      // Datos del Cliente
       doc.setFontSize(11);
       doc.setTextColor(15, 23, 42);
       doc.setFont("helvetica", "bold");
@@ -103,11 +98,9 @@ export default function CartSidebar({
         doc.text(`Dirección: ${direccion}, ${departamento}, ${provincia}`, 20, 81);
       }
 
-      // Línea divisoria
       let startY = metodoEnvio === 'envio' ? 90 : 85;
       doc.line(20, startY, 190, startY);
       
-      // Detalle del Pedido
       startY += 10;
       doc.setFont("helvetica", "bold");
       doc.text("DETALLE DEL PEDIDO", 20, startY);
@@ -116,20 +109,17 @@ export default function CartSidebar({
       doc.setFont("helvetica", "normal");
       
       carrito.forEach((item) => {
-        // Formato: 2x Producto ... $ 000
         const nombreTruncado = item.producto.nombre.length > 50 ? item.producto.nombre.substring(0, 47) + "..." : item.producto.nombre;
         doc.text(`${item.cantidad}x  ${nombreTruncado}`, 20, startY);
         doc.text(`$ ${(item.producto.precio * item.cantidad).toLocaleString('es-AR')}`, 190, startY, { align: 'right' });
         startY += 8;
         
-        // Si la lista es muy larga, creamos nueva página
         if (startY > 270) {
           doc.addPage();
           startY = 20;
         }
       });
 
-      // Total
       startY += 5;
       doc.line(20, startY, 190, startY);
       startY += 10;
@@ -138,17 +128,16 @@ export default function CartSidebar({
       doc.text("TOTAL ESTIMADO:", 120, startY);
       doc.text(`$ ${totalCarrito.toLocaleString('es-AR')}`, 190, startY, { align: 'right' });
 
-      // Guardar PDF
       doc.save("Comprobante_Pedido_India.pdf");
 
     } catch (error) {
       console.error(error);
-      alert("Error al generar el PDF. Asegurate de haber instalado jspdf (npm install jspdf).");
+      alert("Error al generar el PDF.");
     }
   };
 
-  // ─── Enviar a WhatsApp ─────────────────────────────────────────────
-  const enviarPedidoWhatsApp = () => {
+  // 🔥 ENVÍO Y REGISTRO EN SUPABASE + WHATSAPP
+  const enviarPedidoWhatsApp = async () => {
     if (!nombreCliente.trim() || !telefonoCliente.trim()) {
       alert("Por favor, ingresá tu Nombre y Teléfono.");
       return;
@@ -158,40 +147,75 @@ export default function CartSidebar({
       return;
     }
 
-    let mensaje = `✨ *NUEVO PEDIDO - DISTRIBUIDORA INDIA* ✨\n\n`;
-    mensaje += `*Datos del Cliente:*\n`;
-    mensaje += `👤 Nombre: ${nombreCliente}\n`;
-    mensaje += `📱 Teléfono: ${telefonoCliente}\n\n`;
-    
-    if (metodoEnvio === 'envio') {
-      mensaje += `🚚 *Método:* Envío a domicilio\n`;
-      mensaje += `📍 *Dirección:* ${direccion}, ${departamento}, ${provincia}\n\n`;
-    } else {
-      mensaje += `🏪 *Método:* Retiro por el local\n\n`;
+    try {
+      setGuardando(true);
+
+      // 1. Guardar el pedido en la base de datos de Supabase para que aparezca en el sistema de gestión
+      const direccionCompleta = metodoEnvio === 'envio' 
+        ? `${direccion}, ${departamento}, ${provincia}` 
+        : 'Retiro en local';
+
+      const { error: errorSupabase } = await supabase
+        .from('pedidos_web')
+        .insert([{
+          nombre: nombreCliente.trim(),
+          telefono: telefonoCliente.trim(),
+          metodo_envio: metodoEnvio,
+          direccion: direccionCompleta,
+          productos: carrito,
+          total: totalCarrito,
+          estado: 'pendiente'
+        }]);
+
+      if (errorSupabase) {
+        console.error("Error al guardar en Supabase:", errorSupabase.message);
+        alert("El pedido se generó pero hubo un problema al guardarlo en el sistema. Continuaremos con WhatsApp.");
+      }
+
+      // 2. Armar el mensaje para WhatsApp
+      let mensaje = `✨ *NUEVO PEDIDO - DISTRIBUIDORA INDIA* ✨\n\n`;
+      mensaje += `*Datos del Cliente:*\n`;
+      mensaje += `👤 Nombre: ${nombreCliente}\n`;
+      mensaje += `📱 Teléfono: ${telefonoCliente}\n\n`;
+      
+      if (metodoEnvio === 'envio') {
+        mensaje += `🚚 *Método:* Envío a domicilio\n`;
+        mensaje += `📍 *Dirección:* ${direccionCompleta}\n\n`;
+      } else {
+        mensaje += `🏪 *Método:* Retiro por el local\n\n`;
+      }
+
+      mensaje += `*Detalle del Pedido:*\n`;
+      carrito.forEach(item => {
+        mensaje += `- ${item.cantidad}x ${item.producto.nombre} ($${(item.producto.precio * item.cantidad).toLocaleString('es-AR')})\n`;
+      });
+      
+      mensaje += `\n💰 *Total estimado: $${totalCarrito.toLocaleString('es-AR')}*\n\n`;
+      mensaje += `¿Me confirman disponibilidad y medios de pago por favor?`;
+
+      window.open(`https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(mensaje)}`, '_blank');
+      
+      // Cerrar carrito / modal
+      setPasoCheckout(false);
+      setMostrarCarrito(false);
+
+    } catch (err) {
+      console.error("Error inesperado:", err);
+      alert("Ocurrió un error al procesar el pedido.");
+    } finally {
+      setGuardando(false);
     }
-
-    mensaje += `*Detalle del Pedido:*\n`;
-    carrito.forEach(item => {
-      mensaje += `- ${item.cantidad}x ${item.producto.nombre} ($${(item.producto.precio * item.cantidad).toLocaleString('es-AR')})\n`;
-    });
-    
-    mensaje += `\n💰 *Total estimado: $${totalCarrito.toLocaleString('es-AR')}*\n\n`;
-    mensaje += `¿Me confirman disponibilidad y medios de pago por favor?`;
-
-    window.open(`https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(mensaje)}`, '_blank');
   };
 
   return (
     <>
       <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', zIndex: 4000, display: 'flex', justifyContent: 'flex-end' }}>
         
-        {/* Overlay oscuro para fondo */}
         <div
           style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(3px)' }}
           onClick={() => setMostrarCarrito(false)}
         />
 
-        {/* Panel del Carrito (ESTÉTICA BLANCA) */}
         <div style={{
           position: 'relative', width: '100%', maxWidth: '420px', height: '100%',
           backgroundColor: '#ffffff', borderLeft: '1px solid #e5e7eb',
@@ -199,7 +223,6 @@ export default function CartSidebar({
           boxShadow: '-10px 0 40px rgba(0,0,0,0.1)', zIndex: 4001
         }}>
 
-          {/* Header */}
           <div style={{
             padding: '20px', borderBottom: '1px solid #e5e7eb', backgroundColor: '#ffffff',
             display: 'flex', justifyContent: 'space-between', alignItems: 'center'
@@ -215,12 +238,11 @@ export default function CartSidebar({
                 }}>{totalItems} ítems</span>
               )}
             </div>
-            <button onClick={() => setMostrarCarrito(false)} style={{ backgroundColor: '#f1f5f9', border: 'none', borderRadius: '50%', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', cursor: 'pointer', transition: 'all 0.2s' }}>
+            <button onClick={() => setMostrarCarrito(false)} style={{ backgroundColor: '#f1f5f9', border: 'none', borderRadius: '50%', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', cursor: 'pointer' }}>
               <FaTimes size={16} />
             </button>
           </div>
 
-          {/* Lista de productos */}
           <div style={{ flex: 1, overflowY: 'auto', padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px', backgroundColor: '#f8fafc' }}>
             {carrito.length === 0 ? (
               <div style={{ textAlign: 'center', marginTop: '80px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
@@ -246,7 +268,6 @@ export default function CartSidebar({
                           ${(item.producto.precio * item.cantidad).toLocaleString('es-AR')}
                         </span>
                         
-                        {/* Controles de cantidad estilo moderno */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', backgroundColor: '#f1f5f9', borderRadius: '10px', padding: '6px 10px' }}>
                           <button onClick={() => modificarCantidad(item.producto.id, -1)} style={{ backgroundColor: 'transparent', border: 'none', color: '#64748b', cursor: 'pointer', padding: 0 }}>
                             <FaMinus size={12} />
@@ -261,7 +282,6 @@ export default function CartSidebar({
                   </div>
                 ))}
 
-                {/* Resumen de totales */}
                 <div style={{ marginTop: '10px', padding: '20px', borderRadius: '16px', backgroundColor: '#ffffff', border: '1px solid #e5e7eb', boxShadow: '0 4px 10px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', color: '#64748b', fontWeight: 600 }}>
                     <span>Subtotal</span>
@@ -277,7 +297,6 @@ export default function CartSidebar({
             )}
           </div>
 
-          {/* Footer - Botón Generar Pedido */}
           {carrito.length > 0 && (
             <div style={{ padding: '20px', borderTop: '1px solid #e5e7eb', backgroundColor: '#ffffff' }}>
               <button
@@ -290,16 +309,13 @@ export default function CartSidebar({
                   boxShadow: `0 10px 20px ${azulModerno}40`, transition: 'transform 0.2s'
                 }}
               >
-                Generar Pedido <FaCheck size={18} />
+                Generar Pedido
               </button>
             </div>
           )}
         </div>
       </div>
 
-      {/* ══════════════════════════════════════════════════
-          MODAL DE CHECKOUT (DATOS Y DESCARGA)
-      ══════════════════════════════════════════════════ */}
       {pasoCheckout && (
         <div style={{
           position: 'fixed', inset: 0, zIndex: 6000,
@@ -318,11 +334,10 @@ export default function CartSidebar({
 
             <div style={{ padding: '30px 40px', borderBottom: '1px solid #e5e7eb' }}>
               <h2 style={{ margin: 0, fontSize: '1.6rem', fontWeight: 900, color: '#1e293b' }}>Completar Pedido</h2>
-              <p style={{ margin: '8px 0 0', color: '#64748b' }}>Ingresá tus datos para generar el comprobante y coordinar con nosotros.</p>
+              <p style={{ margin: '8px 0 0', color: '#64748b' }}>Ingresá tus datos para generar el comprobante y enviarlo.</p>
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap' }}>
-              {/* Formulario de Datos */}
               <div style={{ flex: '1 1 350px', padding: '30px 40px', borderRight: '1px solid #e5e7eb' }}>
                 <h4 style={{ margin: '0 0 20px', fontSize: '1.1rem', color: '#1e293b', fontWeight: 800 }}>1. Tus Datos</h4>
                 
@@ -364,7 +379,6 @@ export default function CartSidebar({
                 )}
               </div>
 
-              {/* Resumen y Botones de Acción */}
               <div style={{ flex: '1 1 300px', padding: '30px 40px', backgroundColor: '#f8fafc' }}>
                 <h4 style={{ margin: '0 0 20px', fontSize: '1.1rem', color: '#1e293b', fontWeight: 800 }}>Resumen del Pedido</h4>
                 
@@ -389,8 +403,7 @@ export default function CartSidebar({
                       width: '100%', backgroundColor: '#ffffff', color: '#1e293b',
                       padding: '16px', borderRadius: '12px', border: '1px solid #cbd5e1',
                       fontWeight: 800, fontSize: '0.95rem', cursor: 'pointer',
-                      display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px',
-                      boxShadow: '0 4px 6px rgba(0,0,0,0.02)'
+                      display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px'
                     }}
                   >
                     <FaFilePdf size={18} color="#ef4444" /> Descargar PDF (Comprobante)
@@ -398,15 +411,17 @@ export default function CartSidebar({
                   
                   <button 
                     onClick={enviarPedidoWhatsApp}
+                    disabled={guardando}
                     style={{
                       width: '100%', backgroundColor: '#25d366', color: '#ffffff',
                       padding: '16px', borderRadius: '12px', border: 'none',
-                      fontWeight: 800, fontSize: '0.95rem', cursor: 'pointer',
+                      fontWeight: 800, fontSize: '0.95rem', cursor: guardando ? 'not-allowed' : 'pointer',
+                      opacity: guardando ? 0.7 : 1,
                       display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px',
                       boxShadow: '0 10px 20px rgba(37,211,102,0.25)'
                     }}
                   >
-                    <FaWhatsapp size={20} /> Enviar Pedido por WhatsApp
+                    <FaWhatsapp size={20} /> {guardando ? 'Guardando...' : 'Enviar Pedido por WhatsApp'}
                   </button>
                 </div>
 
