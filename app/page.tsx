@@ -354,7 +354,6 @@ export default function DistribuidoraIndiaMendoza() {
               totalPaginas={totalPaginas} 
               agregarAlCarrito={agregarAlCarrito} 
               azulModerno={colorPrincipal} 
-              estiloTab={estiloTab} 
             />
           )}
 

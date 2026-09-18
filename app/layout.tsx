@@ -9,7 +9,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Dsitribuidora India Mendoza ",
+  title: "Distribuidora India - Mendoza ",
   description: "Venta mayorista y minorista de productos de India en Mendoza, Argentina. Ofrecemos una amplia variedad de productos auténticos y de alta calidad.",
 };
 

@@ -1,14 +1,15 @@
 "use client";
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { FaShoppingCart, FaTimes, FaFire, FaLayerGroup } from 'react-icons/fa';
+import { FaShoppingCart, FaTimes, FaFilter, FaChevronRight } from 'react-icons/fa';
 
 interface Producto {
   id: number;
   nombre: string;
   precio: number;
   img: string;
-  categoria: string;        // Categoría principal (ej: 'ganesha', 'aromanza', 'iluminarte', 'sagrada madre')
-  subcategoria?: string;    // Subcategoría opcional
+  categoria: string;
+  subcategoria?: string;
+  ventas?: number;
 }
 
 interface CatalogoViewProps {
@@ -25,457 +26,281 @@ interface CatalogoViewProps {
   cantidadTotal: number;
   setMostrarCarrito: (mostrar: boolean) => void;
   azulModerno: string;
-  estiloTab: (idTab: string) => React.CSSProperties;
   novedades?: Producto[];
 }
 
 export default function CatalogoView({ 
   productosFiltrados, productosPaginados, busquedaTermino, setBusquedaTermino, 
   categoriaActiva, setCategoriaActiva, paginaActual, setPaginaActual, totalPaginas, 
-  agregarAlCarrito, cantidadTotal, setMostrarCarrito, azulModerno, 
-  novedades 
+  agregarAlCarrito, cantidadTotal, setMostrarCarrito, azulModerno, novedades 
 }: CatalogoViewProps) {
   
   const [productoSeleccionado, setProductoSeleccionado] = useState<Producto | null>(null);
   const [subcategoriaActiva, setSubcategoriaActiva] = useState<string>('todos');
-  const [isHovered, setIsHovered] = useState(false);
+  const [ordenFiltro, setOrdenFiltro] = useState<'novedades' | 'mas_vendidos' | 'menor_precio' | 'mayor_precio'>('novedades');
   const carruselRef = useRef<HTMLDivElement>(null);
 
-  // Definición de las marcas/categorías principales con sus imágenes y estilos visuales basados en tu diseño
   const marcasPrincipales = [
-    { 
-      id: 'todos', 
-      nombre: 'TODOS LOS PRODUCTOS', 
-      imagen: 'https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?w=300&auto=format&fit=crop&q=80',
-      descripcion: 'Catálogo completo' 
-    },
-    { 
-      id: 'ganesha', 
-      nombre: 'AROMAS GANESHA', 
-      imagen: 'https://images.unsplash.com/photo-1563245372-f21724e3856d?w=300&auto=format&fit=crop&q=80', // Reemplazable por tu asset
-      descripcion: 'Premium' 
-    },
-    { 
-      id: 'aromanza', 
-      nombre: 'AROMANZA', 
-      imagen: 'https://images.unsplash.com/photo-1602928321679-560bb453f190?w=300&auto=format&fit=crop&q=80', 
-      descripcion: 'Sahumerios y esencias' 
-    },
-    { 
-      id: 'iluminarte', 
-      nombre: 'ILUMINARTE', 
-      imagen: 'https://images.unsplash.com/photo-1546743120-84a487d12f93?w=300&auto=format&fit=crop&q=80', 
-      descripcion: 'Velas y fanales' 
-    },
-    { 
-      id: 'sagrada madre', 
-      nombre: 'SAGRADA MADRE', 
-      imagen: 'https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=300&auto=format&fit=crop&q=80', 
-      descripcion: 'Sahumerios ecológicos' 
-    }
+    { id: 'todos', nombre: 'TODOS LOS PRODUCTOS', imagen: 'https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?w=300&q=80', descripcion: 'Catálogo completo' },
+    { id: 'ganesha', nombre: 'AROMAS GANESHA', imagen: 'https://images.unsplash.com/photo-1563245372-f21724e3856d?w=300&q=80', descripcion: 'Premium' },
+    { id: 'aromanza', nombre: 'AROMANZA', imagen: 'https://images.unsplash.com/photo-1602928321679-560bb453f190?w=300&q=80', descripcion: 'Sahumerios y esencias' },
+    { id: 'iluminarte', nombre: 'ILUMINARTE', imagen: 'https://images.unsplash.com/photo-1546743120-84a487d12f93?w=300&q=80', descripcion: 'Velas y fanales' },
+    { id: 'sagrada madre', nombre: 'SAGRADA MADRE', imagen: 'https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=300&q=80', descripcion: 'Sahumerios ecológicos' }
   ];
 
-  // Obtener subcategorías disponibles según la categoría activa seleccionada
-  const subcategoriasDisponibles = useMemo(() => {
-    const base = categoriaActiva === 'todos' 
+  // Fotos referenciales para las tarjetas de subcategorías
+  const imagenesSubcategorias: Record<string, string> = {
+    'box kit sahumerios': 'https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?w=300&q=80',
+    'conos esferas y pastillas': 'https://images.unsplash.com/photo-1563245372-f21724e3856d?w=300&q=80',
+    'velas aromanza': 'https://images.unsplash.com/photo-1546743120-84a487d12f93?w=300&q=80',
+    'sahumerios aromanza': 'https://images.unsplash.com/photo-1602928321679-560bb453f190?w=300&q=80',
+  };
+
+  const productosDeCategoria = useMemo(() => {
+    return categoriaActiva === 'todos' 
       ? productosFiltrados 
       : productosFiltrados.filter(p => p.categoria?.toLowerCase() === categoriaActiva.toLowerCase());
-    
-    const subs = Array.from(new Set(base.map(p => p.subcategoria).filter(Boolean))) as string[];
-    return subs;
   }, [productosFiltrados, categoriaActiva]);
 
-  // Resetear subcategoría al cambiar de categoría principal
+  const subcategoriasConConteo = useMemo(() => {
+    const conteoMap: Record<string, number> = {};
+    productosDeCategoria.forEach(p => {
+      if (p.subcategoria) {
+        const sub = p.subcategoria.toLowerCase();
+        conteoMap[sub] = (conteoMap[sub] || 0) + 1;
+      }
+    });
+    return Object.entries(conteoMap).map(([nombre, count]) => ({ nombre, count }));
+  }, [productosDeCategoria]);
+
+  const productosFinales = useMemo(() => {
+    // Si estamos en una marca y NO se seleccionó una subcategoría específica, no mostramos productos directos, solo las tarjetas de subcategorías
+    if (categoriaActiva !== 'todos' && subcategoriaActiva === 'todos') {
+      return [];
+    }
+
+    let filtrados = subcategoriaActiva === 'todos' 
+      ? productosDeCategoria 
+      : productosDeCategoria.filter(p => p.subcategoria?.toLowerCase() === subcategoriaActiva.toLowerCase());
+
+    return [...filtrados].sort((a, b) => {
+      if (ordenFiltro === 'mas_vendidos') return (b.ventas || 0) - (a.ventas || 0);
+      if (ordenFiltro === 'menor_precio') return a.precio - b.precio;
+      if (ordenFiltro === 'mayor_precio') return b.precio - a.precio;
+      return 0;
+    });
+  }, [productosDeCategoria, subcategoriaActiva, categoriaActiva, ordenFiltro]);
+
   useEffect(() => {
     setSubcategoriaActiva('todos');
+    setOrdenFiltro('novedades');
   }, [categoriaActiva]);
 
-  // Obtener novedades
-  const listaNovedades = novedades && novedades.length > 0 
-    ? novedades.slice(0, 20) 
-    : productosFiltrados.slice(-20).reverse();
-
-  const novedadesInfinitas = [...listaNovedades, ...listaNovedades];
-
-  // Auto-scroll continuo de novedades
-  useEffect(() => {
-    const contenedor = carruselRef.current;
-    if (!contenedor || isHovered || listaNovedades.length === 0) return;
-
-    const interval = setInterval(() => {
-      if (contenedor.scrollLeft >= contenedor.scrollWidth / 2) {
-        contenedor.scrollLeft = 0;
-      } else {
-        contenedor.scrollLeft += 0.5;
-      }
-    }, 20);
-
-    return () => clearInterval(interval);
-  }, [isHovered, listaNovedades.length]);
-
   return (
-    <section style={{ padding: '40px 4% 100px', maxWidth: '1200px', margin: '0 auto' }}>
+    <section style={{ padding: '40px 4% 100px', maxWidth: '1300px', margin: '0 auto' }}>
       
       <style>{`
-        .grid-marcas {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-          gap: 20px;
-          margin-bottom: 40px;
-        }
-        .card-marca {
-          position: relative;
-          height: 180px;
-          border-radius: 20px;
-          overflow: hidden;
-          cursor: pointer;
-          border: 2px solid rgba(255,255,255,0.1);
-          transition: all 0.3s ease;
-          display: flex;
-          flex-direction: column;
-          justify-content: flex-end;
-          padding: 15px;
-          box-sizing: border-box;
-          background-size: cover;
-          background-position: center;
-        }
-        .card-marca::before {
-          content: '';
-          position: absolute;
-          inset: 0;
-          background: linear-gradient(180deg, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.85) 100%);
-          z-index: 1;
-        }
-        .card-marca > * {
-          position: relative;
-          z-index: 2;
-        }
-        .card-marca:hover {
-          transform: translateY(-6px);
-          border-color: ${azulModerno};
-          box-shadow: 0 10px 25px rgba(217, 119, 6, 0.3);
-        }
-        .card-marca.activa {
-          border-color: ${azulModerno};
-          box-shadow: 0 0 20px ${azulModerno}60;
-        }
+        .grid-marcas { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 40px; }
+        .card-marca { position: relative; height: 160px; border-radius: 16px; overflow: hidden; cursor: pointer; border: 2px solid transparent; transition: all 0.3s ease; display: flex; flex-direction: column; justify-content: flex-end; padding: 15px; box-sizing: border-box; background-size: cover; background-position: center; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        .card-marca::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.75) 100%); z-index: 1; }
+        .card-marca > * { position: relative; z-index: 2; }
+        .card-marca:hover { transform: translateY(-4px); box-shadow: 0 10px 25px rgba(217, 119, 6, 0.2); border-color: ${azulModerno}; }
+        .card-marca.activa { border-color: ${azulModerno}; box-shadow: 0 0 0 2px ${azulModerno}40; }
 
-        .grid-productos {
-          display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-          gap: 25px;
-        }
-        .card-producto {
-          background-color: rgba(255, 255, 255, 0.03);
-          backdrop-filter: blur(20px);
-          border-radius: 20px;
-          overflow: hidden;
-          border: 1px solid rgba(255,255,255,0.08);
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-          transition: all 0.3s ease-in-out;
-        }
+        .layout-catalogo { display: flex; gap: 35px; align-items: flex-start; }
+        .sidebar-filtros { width: 260px; flex-shrink: 0; background: #fff; padding: 25px; border-radius: 20px; border: 1px solid #f3f4f6; box-shadow: 0 4px 15px rgba(0,0,0,0.03); position: sticky; top: 100px; }
+        .main-productos { flex: 1; min-width: 0; }
 
-        .carrusel-container {
-          display: flex;
-          gap: 16px;
-          overflow-x: auto;
-          padding: 10px 0;
-          scrollbar-width: none;
-        }
-        .carrusel-container::-webkit-scrollbar {
-          display: none;
-        }
+        .btn-subcategoria { display: flex; align-items: center; justify-content: space-between; width: 100%; text-align: left; padding: 12px 10px; background: transparent; border: none; border-bottom: 1px solid #f3f4f6; color: #4b5563; font-size: 0.9rem; cursor: pointer; transition: color 0.2s; }
+        .btn-subcategoria:hover { color: ${azulModerno}; }
+        .btn-subcategoria.activa { color: ${azulModerno}; font-weight: 800; border-bottom-color: ${azulModerno}; }
 
-        .carrusel-card {
-          min-width: 200px;
-          max-width: 220px;
-          flex: 0 0 auto;
-          position: relative;
-        }
+        .select-orden { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #e5e7eb; background: #f9fafb; color: #374151; font-size: 0.9rem; outline: none; margin-bottom: 25px; cursor: pointer; }
+        .select-orden:focus { border-color: ${azulModerno}; }
 
-        .img-contenedor-mobile {
-          width: 100%; 
-          height: 180px; 
-          overflow: hidden;
-          cursor: pointer;
-          background-color: #000;
-        }
+        .grid-subcategorias-visual { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; margin-bottom: 40px; }
+        .card-subcat-visual { position: relative; height: 220px; border-radius: 16px; overflow: hidden; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.06); display: flex; align-items: flex-end; border: 1px solid #eaeaea; transition: transform 0.3s ease; }
+        .card-subcat-visual:hover { transform: translateY(-5px); border-color: ${azulModerno}; }
+        .card-subcat-visual img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s ease; }
+        .card-subcat-visual:hover img { transform: scale(1.08); }
+        .titulo-subcat-visual { position: relative; z-index: 2; width: 100%; background: rgba(255,255,255,0.96); padding: 14px 12px; text-align: center; border-top: 1px solid #eaeaea; }
 
-        .img-catalogo {
-          width: 100%; 
-          height: 100%; 
-          object-fit: cover; 
-          transition: transform 0.3s ease-in-out;
-        }
+        .grid-productos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 25px; }
+        .card-producto { background-color: #fff; border-radius: 16px; overflow: hidden; border: 1px solid #f3f4f6; display: flex; flex-direction: column; justify-content: space-between; transition: all 0.3s ease; box-shadow: 0 4px 10px rgba(0,0,0,0.02); }
+        .card-producto:hover { box-shadow: 0 10px 25px rgba(0,0,0,0.08); transform: translateY(-4px); }
+        .img-contenedor-mobile { width: 100%; height: 200px; overflow: hidden; cursor: pointer; background: #f9fafb; display: flex; align-items: center; justify-content: center; }
+        .img-catalogo { width: 100%; height: 100%; object-fit: contain; padding: 10px; }
 
-        .btn-agregar-carrito {
-          display: flex; alignItems: center; justifyContent: center; gap: 6px;
-          width: 100%; padding: 12px; border-radius: 12px; border: none;
-          background-color: ${azulModerno}; color: #fff; font-weight: bold;
-          cursor: pointer; fontSize: 0.8rem;
-        }
-        .btn-agregar-carrito:active {
-          transform: scale(0.95);
-        }
-
-        @media (max-width: 480px) {
-          .grid-marcas {
-            grid-template-columns: repeat(2, 1fr);
-            gap: 12px;
-          }
-          .card-marca {
-            height: 140px;
-            padding: 10px;
-          }
-          .grid-productos {
-            grid-template-columns: repeat(2, 1fr) !important;
-            gap: 12px !important;
-          }
-          .img-contenedor-mobile {
-            height: 140px !important;
-          }
-        }
-
-        .btn-flotante-carrito {
-          position: fixed;
-          bottom: 30px;
-          right: 25px;
-          background-color: #25d366;
-          color: white;
-          border: none;
-          border-radius: 50%;
-          width: 60px;
-          height: 60px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
-          z-index: 2900;
+        @media (max-width: 860px) {
+          .layout-catalogo { flex-direction: column; }
+          .sidebar-filtros { width: 100%; position: relative; top: 0; margin-bottom: 20px; }
+          .grid-subcategorias-visual { grid-template-columns: repeat(2, 1fr); }
         }
       `}</style>
 
-      <h2 style={{ fontSize: 'clamp(1.8rem, 5vw, 2.6rem)', fontWeight: '900', marginBottom: '25px', textAlign: 'center' }}>
-        Nuestras <span style={{ color: azulModerno }}>Marcas</span>
-      </h2>
-
-      {/* --- TARJETAS DE MARCAS PRINCIPALES (ESTILO IMAGEN) --- */}
+      {/* --- MARCAS PRINCIPALES --- */}
       <div className="grid-marcas">
         {marcasPrincipales.map((marca) => {
           const esActiva = categoriaActiva.toLowerCase() === marca.id.toLowerCase();
-          // Calcular cantidad de productos de esta marca desde Supabase
-          const count = marca.id === 'todos' 
-            ? productosFiltrados.length 
-            : productosFiltrados.filter(p => p.categoria?.toLowerCase() === marca.id.toLowerCase()).length;
-
+          const count = marca.id === 'todos' ? productosFiltrados.length : productosFiltrados.filter(p => p.categoria?.toLowerCase() === marca.id.toLowerCase()).length;
           return (
-            <div 
-              key={marca.id} 
-              className={`card-marca ${esActiva ? 'activa' : ''}`}
-              style={{ backgroundImage: `url(${marca.imagen})` }}
-              onClick={() => setCategoriaActiva(marca.id)}
-            >
-              <span style={{ fontSize: '0.7rem', color: '#fbbf24', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '1px' }}>
-                {marca.descripcion}
-              </span>
-              <h3 style={{ margin: '4px 0 2px 0', fontSize: '1rem', fontWeight: '900', color: '#fff', lineHeight: 1.2 }}>
-                {marca.nombre}
-              </h3>
-              <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>
-                {count} {count === 1 ? 'PRODUCTO' : 'PRODUCTOS'}
-              </span>
+            <div key={marca.id} className={`card-marca ${esActiva ? 'activa' : ''}`} style={{ backgroundImage: `url(${marca.imagen})` }} onClick={() => setCategoriaActiva(marca.id)}>
+              <span style={{ fontSize: '0.7rem', color: '#fbbf24', fontWeight: '800', textTransform: 'uppercase' }}>{marca.descripcion}</span>
+              <h3 style={{ margin: '4px 0 2px 0', fontSize: '1.05rem', fontWeight: '900', color: '#fff', lineHeight: 1.2 }}>{marca.nombre}</h3>
+              <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.8)', fontWeight: '600' }}>{count} PRODUCTOS</span>
             </div>
           );
         })}
       </div>
 
-      {/* --- SUBCATEGORÍAS DINÁMICAS (SI EXISTEN PARA LA MARCA SELECCIONADA) --- */}
-      {subcategoriasDisponibles.length > 0 && (
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginBottom: '25px', flexWrap: 'wrap' }}>
-          <button 
-            onClick={() => setSubcategoriaActiva('todos')}
-            style={{
-              padding: '8px 18px',
-              borderRadius: '20px',
-              border: `1px solid ${subcategoriaActiva === 'todos' ? azulModerno : 'rgba(255,255,255,0.1)'}`,
-              backgroundColor: subcategoriaActiva === 'todos' ? azulModerno : 'rgba(255,255,255,0.04)',
-              color: '#fff',
-              fontSize: '0.8rem',
-              fontWeight: 'bold',
-              cursor: 'pointer'
-            }}
-          >
-            Todas las subcategorías
-          </button>
-          {subcategoriasDisponibles.map(sub => (
-            <button
-              key={sub}
-              onClick={() => setSubcategoriaActiva(sub)}
-              style={{
-                padding: '8px 18px',
-                borderRadius: '20px',
-                border: `1px solid ${subcategoriaActiva === sub ? azulModerno : 'rgba(255,255,255,0.1)'}`,
-                backgroundColor: subcategoriaActiva === sub ? azulModerno : 'rgba(255,255,255,0.04)',
-                color: '#fff',
-                fontSize: '0.8rem',
-                fontWeight: 'bold',
-                cursor: 'pointer'
-              }}
-            >
-              {sub}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* --- SECCIÓN CARRUSEL DE NOVEDADES --- */}
-      {listaNovedades.length > 0 && categoriaActiva === 'todos' && (
-        <div style={{ marginBottom: '40px', marginTop: '10px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '15px' }}>
-            <FaFire color="#ef4444" size={18} />
-            <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: '800', color: '#fff' }}>
-              Últimas <span style={{ color: azulModerno }}>Novedades</span>
-            </h3>
+      <div className="layout-catalogo">
+        {/* --- SIDEBAR IZQUIERDO --- */}
+        <aside className="sidebar-filtros">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '15px', color: '#1f2937' }}>
+            <FaFilter size={16} color={azulModerno} />
+            <h4 style={{ margin: 0, fontSize: '1.1rem', fontWeight: '800' }}>Filtros</h4>
           </div>
 
-          <div 
-            ref={carruselRef}
-            className="carrusel-container"
-            onMouseEnter={() => setIsHovered(true)}
-            onMouseLeave={() => setIsHovered(false)}
+          <label style={{ fontSize: '0.8rem', fontWeight: '700', color: '#6b7280', textTransform: 'uppercase', marginBottom: '8px', display: 'block' }}>Ordenar por</label>
+          <select 
+            className="select-orden" 
+            value={ordenFiltro} 
+            onChange={(e) => setOrdenFiltro(e.target.value as any)}
           >
-            {novedadesInfinitas.map((p, index) => (
-              <div key={`nov-${p.id}-${index}`} className="card-producto carrusel-card">
-                <span style={{
-                  position: 'absolute', top: '8px', left: '8px',
-                  backgroundColor: azulModerno, color: '#fff',
-                  fontSize: '0.65rem', fontWeight: '900', padding: '3px 8px',
-                  borderRadius: '10px', zIndex: 2, textTransform: 'uppercase'
-                }}>
-                  Nuevo
-                </span>
-                <div className="img-contenedor-mobile" onClick={() => setProductoSeleccionado(p)}>
-                  <img src={p.img} alt={p.nombre} className="img-catalogo" />
-                </div>
-                <div style={{ padding: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <h4 style={{ margin: 0, fontSize: '0.82rem', fontWeight: '700', height: '34px', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', color: '#fff' }}>
-                    {p.nombre}
-                  </h4>
-                  <span style={{ color: azulModerno, fontWeight: '800', fontSize: '1rem' }}>
-                    ${p.precio.toLocaleString('es-AR')}
-                  </span>
-                  <button onClick={() => agregarAlCarrito(p)} className="btn-agregar-carrito" style={{ padding: '8px 4px' }}>
-                    <FaShoppingCart size={12} /> AGREGAR
+            <option value="novedades">Novedades</option>
+            <option value="mas_vendidos">Más Vendidos</option>
+            <option value="menor_precio">Menor Precio</option>
+            <option value="mayor_precio">Mayor Precio</option>
+          </select>
+
+          {subcategoriasConConteo.length > 0 && (
+            <>
+              <label style={{ fontSize: '0.8rem', fontWeight: '700', color: '#6b7280', textTransform: 'uppercase', marginBottom: '8px', display: 'block' }}>Categorías</label>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <button 
+                  className={`btn-subcategoria ${subcategoriaActiva === 'todos' ? 'activa' : ''}`} 
+                  onClick={() => setSubcategoriaActiva('todos')}
+                >
+                  <span>Ver todas</span> 
+                  <span>{productosDeCategoria.length}</span>
+                </button>
+                {subcategoriasConConteo.map(sub => (
+                  <button 
+                    key={sub.nombre} 
+                    className={`btn-subcategoria ${subcategoriaActiva.toLowerCase() === sub.nombre ? 'activa' : ''}`} 
+                    onClick={() => setSubcategoriaActiva(sub.nombre)}
+                  >
+                    <span style={{ textTransform: 'uppercase' }}>{sub.nombre}</span>
+                    <span style={{ fontSize: '0.75rem', color: '#9ca3af' }}>{sub.count}</span>
                   </button>
-                </div>
+                ))}
               </div>
-            ))}
+            </>
+          )}
+        </aside>
+
+        {/* --- CONTENIDO PRINCIPAL --- */}
+        <main className="main-productos">
+          
+          <div style={{ marginBottom: '20px', fontSize: '0.9rem', color: '#6b7280', fontWeight: '600', textTransform: 'uppercase' }}>
+            Inicio » Productos {categoriaActiva !== 'todos' && `» ${categoriaActiva}`} {subcategoriaActiva !== 'todos' && `» ${subcategoriaActiva}`}
           </div>
-        </div>
-      )}
 
-      {/* BUSCADOR */}
-      <div style={{ maxWidth: '500px', margin: '0 auto 30px' }}>
-        <input 
-          type="text" 
-          placeholder="🔍 Buscar producto, aroma o variante..." 
-          value={busquedaTermino}
-          onChange={(e) => setBusquedaTermino(e.target.value)}
-          style={{ width: '100%', padding: '14px 18px', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.15)', backgroundColor: 'rgba(255,255,255,0.06)', color: '#fff', fontSize: '0.95rem', outline: 'none', boxSizing: 'border-box' }}
-        />
-      </div>
+          {/* TARJETAS VISUALES DE SUBCATEGORÍAS (Se muestran al entrar a una marca, antes de elegir una subcategoría) */}
+          {categoriaActiva !== 'todos' && subcategoriaActiva === 'todos' && subcategoriasConConteo.length > 0 && (
+            <div className="grid-subcategorias-visual">
+              {subcategoriasConConteo.map(sub => (
+                <div key={`visual-${sub.nombre}`} className="card-subcat-visual" onClick={() => setSubcategoriaActiva(sub.nombre)}>
+                  <img src={imagenesSubcategorias[sub.nombre] || 'https://images.unsplash.com/photo-1610444391217-195b05a610c5?w=300&q=80'} alt={sub.nombre} />
+                  <div className="titulo-subcat-visual">
+                    <h4 style={{ margin: 0, fontSize: '0.9rem', fontWeight: '800', color: '#1f2937', textTransform: 'uppercase' }}>{sub.nombre}</h4>
+                    <span style={{ fontSize: '0.75rem', color: azulModerno, fontWeight: '700' }}>{sub.count} PRODUCTOS</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
-      {/* GRILLA DE PRODUCTOS FILTRADOS */}
-      {productosFiltrados.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '60px 20px', opacity: 0.5, fontSize: '0.95rem', border: '1px dashed rgba(255,255,255,0.15)', borderRadius: '20px' }}>
-          No se encontraron artículos disponibles en esta categoría.
-        </div>
-      ) : (
-        <>
-          <div className="grid-productos">
-            {productosPaginados
-              .filter(p => subcategoriaActiva === 'todos' || p.subcategoria === subcategoriaActiva)
-              .map((p) => (
+          {/* Buscador */}
+          <div style={{ marginBottom: '25px' }}>
+            <input 
+              type="text" 
+              placeholder={`Buscar en ${categoriaActiva === 'todos' ? 'todo el catálogo' : categoriaActiva}...`}
+              value={busquedaTermino}
+              onChange={(e) => setBusquedaTermino(e.target.value)}
+              style={{ width: '100%', padding: '14px 20px', borderRadius: '14px', border: '1px solid #e5e7eb', background: '#fff', color: '#1f2937', fontSize: '0.95rem', outline: 'none', boxShadow: 'inset 0 2px 5px rgba(0,0,0,0.02)' }}
+            />
+          </div>
+
+          {/* MENSAJE CUANDO ESTÁ EN LA VISTA DE MARCA PURA */}
+          {categoriaActiva !== 'todos' && subcategoriaActiva === 'todos' ? (
+            <div style={{ textAlign: 'center', padding: '40px 20px', color: '#9ca3af', fontSize: '0.95rem' }}>
+              Seleccioná una categoría de arriba o del menú lateral para ver sus productos.
+            </div>
+          ) : productosFinales.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '60px 20px', color: '#6b7280', fontSize: '1rem', border: '1px dashed #d1d5db', borderRadius: '20px' }}>
+              No se encontraron artículos con estos filtros.
+            </div>
+          ) : (
+            <div className="grid-productos">
+              {productosFinales.map((p) => (
                 <div key={p.id} className="card-producto">
                   <div className="img-contenedor-mobile" onClick={() => setProductoSeleccionado(p)}>
                     <img src={p.img} alt={p.nombre} className="img-catalogo" />
                   </div>
-                  <div style={{ padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    <h4 style={{ margin: 0, fontSize: '0.9rem', fontWeight: '700', height: '38px', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', color: '#fff' }}>
+                  <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: '800', height: '42px', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', color: '#1f2937' }}>
                       {p.nombre}
                     </h4>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      <span style={{ color: azulModerno, fontWeight: '800', fontSize: '1.05rem' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      <span style={{ color: azulModerno, fontWeight: '900', fontSize: '1.2rem' }}>
                         ${p.precio.toLocaleString('es-AR')}
                       </span>
-                      <button onClick={() => agregarAlCarrito(p)} className="btn-agregar-carrito">
-                        <FaShoppingCart size={13} /> AGREGAR AL CARRITO
+                      <button 
+                        onClick={() => agregarAlCarrito(p)} 
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', width: '100%', padding: '10px', borderRadius: '10px', border: 'none', backgroundColor: azulModerno, color: '#fff', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.85rem' }}
+                      >
+                        <FaShoppingCart size={14} /> AGREGAR
                       </button>
                     </div>
                   </div>
                 </div>
               ))}
-          </div>
-
-          {/* PAGINACIÓN */}
-          {totalPaginas > 1 && (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', marginTop: '35px' }}>
-              {Array.from({ length: totalPaginas }, (_, i) => i + 1).map((num) => {
-                const esActiva = paginaActual === num;
-                return (
-                  <button
-                    key={num} onClick={() => setPaginaActual(num)}
-                    style={{ width: '36px', height: '36px', borderRadius: '50%', border: `1px solid ${esActiva ? azulModerno : 'rgba(255,255,255,0.1)'}`, backgroundColor: esActiva ? azulModerno : 'rgba(255,255,255,0.05)', color: '#fff', fontWeight: 'bold', fontSize: '0.85rem', cursor: 'pointer' }}
-                  >
-                    {num}
-                  </button>
-                );
-              })}
             </div>
           )}
-        </>
-      )}
+        </main>
+      </div>
 
-      {/* MODAL DE DETALLE / VARIANTES */}
+      {/* MODAL DETALLE PRODUCTO */}
       {productoSeleccionado && (
-        <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', backgroundColor: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(10px)', zIndex: 5000, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px', boxSizing: 'border-box' }}>
-          <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} onClick={() => setProductoSeleccionado(null)}></div>
-          
-          <div style={{ position: 'relative', width: '100%', maxWidth: '440px', backgroundColor: '#0f172a', borderRadius: '28px', border: `1px solid ${azulModerno}`, overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 50px rgba(0,0,0,0.6)', zIndex: 5001 }}>
-            
-            <button onClick={() => setProductoSeleccionado(null)} style={{ position: 'absolute', top: '15px', right: '15px', backgroundColor: 'rgba(0,0,0,0.6)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', width: '36px', height: '36px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', zIndex: 10 }}>
+        <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', backgroundColor: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(5px)', zIndex: 5000, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }}>
+          <div style={{ position: 'absolute', inset: 0 }} onClick={() => setProductoSeleccionado(null)}></div>
+          <div style={{ position: 'relative', width: '100%', maxWidth: '440px', backgroundColor: '#fff', borderRadius: '24px', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 50px rgba(0,0,0,0.2)', zIndex: 5001 }}>
+            <button onClick={() => setProductoSeleccionado(null)} style={{ position: 'absolute', top: '15px', right: '15px', backgroundColor: 'rgba(0,0,0,0.5)', color: '#fff', width: '36px', height: '36px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', border: 'none', zIndex: 10 }}>
               <FaTimes size={16} />
             </button>
-
-            <div style={{ width: '100%', height: '300px', backgroundColor: '#000', overflow: 'hidden' }}>
-              <img src={productoSeleccionado.img} alt={productoSeleccionado.nombre} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+            <div style={{ width: '100%', height: '280px', backgroundColor: '#f9fafb' }}>
+              <img src={productoSeleccionado.img} alt={productoSeleccionado.nombre} style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '20px' }} />
             </div>
-
             <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
               <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: azulModerno, fontWeight: '800', letterSpacing: '1px' }}>
-                Marca: {productoSeleccionado.categoria}
+                {productoSeleccionado.categoria} {productoSeleccionado.subcategoria ? `» ${productoSeleccionado.subcategoria}` : ''}
               </span>
-              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: '800', color: '#fff', lineHeight: '1.4' }}>
+              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: '800', color: '#1f2937', lineHeight: '1.4' }}>
                 {productoSeleccionado.nombre}
               </h3>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '10px' }}>
-                <span style={{ fontSize: '1.8rem', fontWeight: '900', color: '#fff' }}>
+                <span style={{ fontSize: '1.8rem', fontWeight: '900', color: '#1f2937' }}>
                   ${productoSeleccionado.precio.toLocaleString('es-AR')}
                 </span>
                 <button 
-                  onClick={() => {
-                    agregarAlCarrito(productoSeleccionado);
-                    setProductoSeleccionado(null);
-                  }} 
-                  className="btn-agregar-carrito" 
-                  style={{ width: 'auto', padding: '14px 24px', fontSize: '0.9rem' }}
+                  onClick={() => { agregarAlCarrito(productoSeleccionado); setProductoSeleccionado(null); }} 
+                  style={{ padding: '14px 24px', borderRadius: '12px', border: 'none', backgroundColor: azulModerno, color: '#fff', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px' }}
                 >
-                  <FaShoppingCart size={15} /> AGREGAR
+                  <FaShoppingCart size={16} /> AGREGAR
                 </button>
               </div>
             </div>
-
           </div>
         </div>
       )}
@@ -485,7 +310,7 @@ export default function CatalogoView({
         <button 
           className="btn-flotante-carrito" 
           onClick={() => setMostrarCarrito(true)}
-          style={{ backgroundColor: azulModerno }}
+          style={{ backgroundColor: azulModerno, position: 'fixed', bottom: '30px', right: '25px', border: 'none', borderRadius: '50%', width: '60px', height: '60px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', cursor: 'pointer', boxShadow: '0 4px 20px rgba(0,0,0,0.3)', zIndex: 2900 }}
         >
           <FaShoppingCart size={22} />
           <div style={{ position: 'absolute', top: '2px', right: '2px', backgroundColor: '#ef4444', color: '#fff', fontSize: '0.65rem', fontWeight: '900', width: '18px', height: '18px', borderRadius: '50%', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
