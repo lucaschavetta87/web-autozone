@@ -26,7 +26,7 @@ interface ItemCarrito {
 }
 
 export default function DistribuidoraIndiaMendoza() {
-  const colorPrincipal = "#d97706"; 
+  const colorPrincipal = "#000000"; 
 
   // --- ESTADOS DE ENVÍO Y COMPRA ---
   const [metodoEnvio, setMetodoEnvio] = useState('retiro'); 
