@@ -9,8 +9,6 @@ import { FaCheckCircle, FaMapMarkerAlt, FaPhoneAlt, FaClock, FaTruck, FaShieldAl
 import Navbar from '../components/Navbar';
 import CatalogoView from '../components/CatalogoView';
 import CartSidebar from '../components/CartSidebar';
-import CerrarVenta from '../components/cerrarventa';
-
 interface Producto { 
   id: number; 
   nombre: string; 
@@ -403,15 +401,6 @@ export default function DistribuidoraIndiaMendoza() {
           setDireccion={setDireccion}
         />
       )}
-
-      <CerrarVenta 
-        carrito={carrito}
-        azulModerno={colorPrincipal}
-        metodoEnvio={metodoEnvio}
-        setMetodoEnvio={setMetodoEnvio}
-        direccion={direccion}
-        setDireccion={setDireccion}
-      />
 
       {notificacion && (
         <div style={{ position: 'fixed', top: '100px', right: '25px', backgroundColor: '#ffffff', border: `1px solid ${colorPrincipal}`, borderRadius: '16px', padding: '14px 24px', color: '#1f2937', display: 'flex', alignItems: 'center', gap: '12px', zIndex: 5000, boxShadow: `0 10px 30px rgba(217, 119, 6, 0.2)`, fontWeight: '700', fontSize: '0.95rem' }}>
