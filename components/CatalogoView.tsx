@@ -40,20 +40,21 @@ export default function CatalogoView({
   const [ordenFiltro, setOrdenFiltro] = useState<'novedades' | 'mas_vendidos' | 'menor_precio' | 'mayor_precio'>('novedades');
   const carruselRef = useRef<HTMLDivElement>(null);
 
+  // 🚀 ACÁ ESTÁN LAS IMÁGENES LOCALES DE TUS MARCAS
   const marcasPrincipales = [
-    { id: 'todos', nombre: 'TODOS LOS PRODUCTOS', imagen: 'https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?w=300&q=80', descripcion: 'Catálogo completo' },
-    { id: 'ganesha', nombre: 'AROMAS GANESHA', imagen: 'https://images.unsplash.com/photo-1563245372-f21724e3856d?w=300&q=80', descripcion: 'Premium' },
-    { id: 'aromanza', nombre: 'AROMANZA', imagen: 'https://images.unsplash.com/photo-1602928321679-560bb453f190?w=300&q=80', descripcion: 'Sahumerios y esencias' },
-    { id: 'iluminarte', nombre: 'ILUMINARTE', imagen: 'https://images.unsplash.com/photo-1546743120-84a487d12f93?w=300&q=80', descripcion: 'Velas y fanales' },
-    { id: 'sagrada madre', nombre: 'SAGRADA MADRE', imagen: 'https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=300&q=80', descripcion: 'Sahumerios ecológicos' }
+    { id: 'todos', nombre: 'TODOS LOS PRODUCTOS', imagen: '/imagenes/banner1.webp', descripcion: 'Catálogo completo' },
+    { id: 'ganesha', nombre: 'AROMAS GANESHA', imagen: '/imagenes/ganesha.jpg', descripcion: 'Premium' },
+    { id: 'aromanza', nombre: 'AROMANZA', imagen: '/imagenes/aromanza.jpg', descripcion: 'Sahumerios y esencias' },
+    { id: 'iluminarte', nombre: 'ILUMINARTE', imagen: '/imagenes/iluminarte.jpg', descripcion: 'Velas y fanales' },
+    { id: 'sagrada_madre', nombre: 'SAGRADA MADRE', imagen: '/imagenes/sagrada-madre.jpg', descripcion: 'Sahumerios ecológicos' }
   ];
 
-  // Fotos referenciales para las tarjetas de subcategorías
+  // Fotos referenciales para las tarjetas de subcategorías (puedes cambiarlas luego si quieres)
   const imagenesSubcategorias: Record<string, string> = {
-    'box kit sahumerios': 'https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?w=300&q=80',
-    'conos esferas y pastillas': 'https://images.unsplash.com/photo-1563245372-f21724e3856d?w=300&q=80',
-    'velas aromanza': 'https://images.unsplash.com/photo-1546743120-84a487d12f93?w=300&q=80',
-    'sahumerios aromanza': 'https://images.unsplash.com/photo-1602928321679-560bb453f190?w=300&q=80',
+    'box kit sahumerios': '/imagenes/aromanza.jpg',
+    'conos esferas y pastillas': '/imagenes/ganesha.jpg',
+    'velas aromanza': '/imagenes/iluminarte.jpg',
+    'sahumerios aromanza': '/imagenes/aromanza.jpg',
   };
 
   const productosDeCategoria = useMemo(() => {
@@ -74,11 +75,6 @@ export default function CatalogoView({
   }, [productosDeCategoria]);
 
   const productosFinales = useMemo(() => {
-    // Si estamos en una marca y NO se seleccionó una subcategoría específica, no mostramos productos directos, solo las tarjetas de subcategorías
-    if (categoriaActiva !== 'todos' && subcategoriaActiva === 'todos') {
-      return [];
-    }
-
     let filtrados = subcategoriaActiva === 'todos' 
       ? productosDeCategoria 
       : productosDeCategoria.filter(p => p.subcategoria?.toLowerCase() === subcategoriaActiva.toLowerCase());
@@ -144,7 +140,7 @@ export default function CatalogoView({
           const esActiva = categoriaActiva.toLowerCase() === marca.id.toLowerCase();
           const count = marca.id === 'todos' ? productosFiltrados.length : productosFiltrados.filter(p => p.categoria?.toLowerCase() === marca.id.toLowerCase()).length;
           return (
-            <div key={marca.id} className={`card-marca ${esActiva ? 'activa' : ''}`} style={{ backgroundImage: `url(${marca.imagen})` }} onClick={() => setCategoriaActiva(marca.id)}>
+            <div key={marca.id} className={`card-marca ${esActiva ? 'activa' : ''}`} style={{ backgroundImage: `url('${marca.imagen}')` }} onClick={() => setCategoriaActiva(marca.id)}>
               <span style={{ fontSize: '0.7rem', color: '#fbbf24', fontWeight: '800', textTransform: 'uppercase' }}>{marca.descripcion}</span>
               <h3 style={{ margin: '4px 0 2px 0', fontSize: '1.05rem', fontWeight: '900', color: '#fff', lineHeight: 1.2 }}>{marca.nombre}</h3>
               <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.8)', fontWeight: '600' }}>{count} PRODUCTOS</span>
@@ -206,12 +202,12 @@ export default function CatalogoView({
             Inicio » Productos {categoriaActiva !== 'todos' && `» ${categoriaActiva}`} {subcategoriaActiva !== 'todos' && `» ${subcategoriaActiva}`}
           </div>
 
-          {/* TARJETAS VISUALES DE SUBCATEGORÍAS (Se muestran al entrar a una marca, antes de elegir una subcategoría) */}
+          {/* TARJETAS VISUALES DE SUBCATEGORÍAS */}
           {categoriaActiva !== 'todos' && subcategoriaActiva === 'todos' && subcategoriasConConteo.length > 0 && (
             <div className="grid-subcategorias-visual">
               {subcategoriasConConteo.map(sub => (
                 <div key={`visual-${sub.nombre}`} className="card-subcat-visual" onClick={() => setSubcategoriaActiva(sub.nombre)}>
-                  <img src={imagenesSubcategorias[sub.nombre] || 'https://images.unsplash.com/photo-1610444391217-195b05a610c5?w=300&q=80'} alt={sub.nombre} />
+                  <img src={imagenesSubcategorias[sub.nombre] || '/imagenes/banner.jpg'} alt={sub.nombre} />
                   <div className="titulo-subcat-visual">
                     <h4 style={{ margin: 0, fontSize: '0.9rem', fontWeight: '800', color: '#1f2937', textTransform: 'uppercase' }}>{sub.nombre}</h4>
                     <span style={{ fontSize: '0.75rem', color: azulModerno, fontWeight: '700' }}>{sub.count} PRODUCTOS</span>
@@ -232,12 +228,8 @@ export default function CatalogoView({
             />
           </div>
 
-          {/* MENSAJE CUANDO ESTÁ EN LA VISTA DE MARCA PURA */}
-          {categoriaActiva !== 'todos' && subcategoriaActiva === 'todos' ? (
-            <div style={{ textAlign: 'center', padding: '40px 20px', color: '#9ca3af', fontSize: '0.95rem' }}>
-              Seleccioná una categoría de arriba o del menú lateral para ver sus productos.
-            </div>
-          ) : productosFinales.length === 0 ? (
+          {/* MENSAJE O GRID DE PRODUCTOS INMEDIATO */}
+          {productosFinales.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '60px 20px', color: '#6b7280', fontSize: '1rem', border: '1px dashed #d1d5db', borderRadius: '20px' }}>
               No se encontraron artículos con estos filtros.
             </div>

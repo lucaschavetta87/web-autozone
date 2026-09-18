@@ -42,7 +42,7 @@ var __TURBOPACK__imported__module__$5b$next$5d2f$internal$2f$font$2f$google$2f$i
 ;
 ;
 const metadata = {
-    title: "Dsitribuidora India Mendoza ",
+    title: "Distribuidora India - Mendoza ",
     description: "Venta mayorista y minorista de productos de India en Mendoza, Argentina. Ofrecemos una amplia variedad de productos auténticos y de alta calidad."
 };
 function RootLayout({ children }) {

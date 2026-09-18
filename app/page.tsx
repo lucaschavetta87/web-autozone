@@ -43,6 +43,26 @@ export default function DistribuidoraIndiaMendoza() {
   const [paginaActual, setPaginaActual] = useState(1);
   const productosPorPagina = 8;
 
+  // --- ESTADO DEL SLIDER DE IMÁGENES DE FONDO ---
+  const [imagenFondoIndex, setImagenFondoIndex] = useState(0);
+  const imagenesFondo = useMemo(() => [
+    '/imagenes/banner.webp',
+    '/imagenes/aromanza.webp',
+    '/imagenes/sagrada-madre.webp',
+    '/imagenes/iluminarte.webp',
+    '/imagenes/bazar.webp'
+  ], []);
+
+  // Efecto para cambiar la imagen de fondo cada 5 segundos
+  useEffect(() => {
+    if (vista === 'inicio') {
+      const intervalo = setInterval(() => {
+        setImagenFondoIndex((prev) => (prev + 1) % imagenesFondo.length);
+      }, 5000); // 5000ms = 5 segundos
+      return () => clearInterval(intervalo);
+    }
+  }, [vista, imagenesFondo.length]);
+
   // RECUPERAR RESPALDO DEL CARRITO SI DEVUELVE MERCADO PAGO
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -61,7 +81,6 @@ export default function DistribuidoraIndiaMendoza() {
   // --- TRAER STOCK DE SUPABASE ---
   const cargarProductosNube = async () => {
     try {
-      // SE ELIMINÓ EL FILTRO .gt('cantidad', 0) QUE CAUSABA EL ERROR
       const { data, error } = await supabase
         .from('stock')
         .select('*')
@@ -76,7 +95,6 @@ export default function DistribuidoraIndiaMendoza() {
         const mapeados = data.map((item: any) => ({
           id: item.id,
           nombre: item.nombre,
-          // TOMA EXCLUSIVAMENTE EL PRECIO MAYORISTA
           precio: Number(item.precio_mayorista || 0), 
           img: item.imagen_url || `https://picsum.photos/seed/${item.id}/300/300`,
           categoria: String(item.categoria || 'general').toLowerCase().trim(),
@@ -108,7 +126,6 @@ export default function DistribuidoraIndiaMendoza() {
 
   const totalPaginas = Math.ceil(productosFiltrados.length / productosPorPagina);
 
-  // Seleccionamos algunos productos al azar (o los últimos) para la barra de novedades
   const novedadesMarquee = useMemo(() => {
     if (productosBase.length === 0) return [];
     const topNovedades = productosBase.slice(0, 10);
@@ -159,24 +176,6 @@ export default function DistribuidoraIndiaMendoza() {
     mensaje += `¿Me confirman stock total y medios de pago por favor?`;
     
     window.open(`https://wa.me/5492614603074?text=${encodeURIComponent(mensaje)}`, '_blank');
-  };
-
-  const estiloTab = (idTab: string) => {
-    const esActivo = categoriaActiva === idTab;
-    return {
-      padding: '10px 24px', 
-      borderRadius: '30px', 
-      border: `1px solid ${esActivo ? colorPrincipal : '#e5e7eb'}`,
-      backgroundColor: esActivo ? colorPrincipal : '#ffffff', 
-      color: esActivo ? '#fff' : '#4b5563', 
-      fontWeight: 'bold' as const, 
-      cursor: 'pointer', 
-      fontSize: '0.85rem',
-      textTransform: 'uppercase' as const, 
-      letterSpacing: '1px', 
-      transition: 'all 0.3s ease', 
-      boxShadow: esActivo ? `0 4px 15px ${colorPrincipal}40` : '0 2px 5px rgba(0,0,0,0.05)'
-    };
   };
 
   return (
@@ -249,69 +248,128 @@ export default function DistribuidoraIndiaMendoza() {
 
           {vista === 'inicio' ? (
             <div>
+              {/* 🌟 NUEVA SECCIÓN HERO CON SLIDER DE FONDO 🌟 */}
               <section style={{ 
-                padding: '80px 5% 70px 5%', 
-                background: 'linear-gradient(135deg, #fdfbf7 0%, #f3f0e7 100%)',
-                borderBottom: '1px solid #eaeaea',
-                textAlign: 'center'
+                position: 'relative',
+                padding: '120px 5% 120px 5%', 
+                textAlign: 'center',
+                overflow: 'hidden',
+                minHeight: '600px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
               }}>
-                <div style={{ maxWidth: '900px', margin: '0 auto' }}>
+                
+                {/* Carrusel de Imágenes de Fondo */}
+                {imagenesFondo.map((img, index) => (
+                  <img
+                    key={img}
+                    src={img}
+                    alt={`Fondo ${index}`}
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      opacity: imagenFondoIndex === index ? 1 : 0,
+                      transition: 'opacity 1.5s ease-in-out',
+                      zIndex: -2
+                    }}
+                  />
+                ))}
+
+                {/* Capa oscura superpuesta para asegurar legibilidad */}
+                <div style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  height: '100%',
+                  backgroundColor: 'rgba(0, 0, 0, 0.55)',
+                  zIndex: -1
+                }}></div>
+
+                {/* Contenido Principal */}
+                <div style={{ position: 'relative', zIndex: 1, maxWidth: '900px', margin: '0 auto' }}>
                   <span style={{ 
-                    backgroundColor: `${colorPrincipal}15`, 
-                    color: colorPrincipal, 
-                    padding: '6px 16px', 
-                    borderRadius: '20px', 
-                    fontSize: '0.85rem', 
+                    backgroundColor: 'rgba(255, 255, 255, 0.15)', 
+                    color: '#ffffff', 
+                    padding: '8px 20px', 
+                    borderRadius: '30px', 
+                    fontSize: '0.9rem', 
                     fontWeight: '800', 
                     textTransform: 'uppercase',
-                    letterSpacing: '2px',
+                    letterSpacing: '3px',
                     display: 'inline-block',
                     marginBottom: '25px',
-                    border: `1px solid ${colorPrincipal}40`
+                    border: `1px solid rgba(255, 255, 255, 0.4)`,
+                    backdropFilter: 'blur(4px)'
                   }}>
-                    Importación Directa en Mendoza
+                    Descubrí Nuestros Productos
                   </span>
-                  <h1 style={{ fontSize: 'clamp(2.2rem, 5vw, 3.8rem)', fontWeight: '900', lineHeight: 1.1, marginBottom: '20px', color: '#111827' }}>
-                    Esencia, Arte y Tradición de la <span style={{ color: colorPrincipal }}>India</span>
+                  
+                  <h1 style={{ 
+                    fontSize: 'clamp(2.5rem, 6vw, 4.2rem)', 
+                    fontWeight: '900', 
+                    lineHeight: 1.1, 
+                    marginBottom: '20px', 
+                    color: '#ffffff',
+                    textShadow: '0 4px 15px rgba(0,0,0,0.5)'
+                  }}>
+                    Toda la India en <span style={{ color: '#f3f3f2' }}>Mendoza</span>
                   </h1>
-                  <p style={{ fontSize: 'clamp(1rem, 2vw, 1.2rem)', color: '#4b5563', marginBottom: '45px', lineHeight: 1.6 }}>
-                    Proveedores mayoristas y minoristas. Catálogo exclusivo de productos seleccionados en origen: decoración, aromaterapia, indumentaria y mucho más. Envíos a todo Cuyo.
+                  
+                  <p style={{ 
+                    fontSize: 'clamp(1.1rem, 2.5vw, 1.3rem)', 
+                    color: '#f3f4f6', 
+                    marginBottom: '45px', 
+                    lineHeight: 1.6,
+                    textShadow: '0 2px 10px rgba(0,0,0,0.5)'
+                  }}>
+                    Mayoristas y Minoristas. El catálogo más completo de Aromanza, Sagrada Madre e Iluminarte con envíos a todo Cuyo y el país.
                   </p>
-                  <div style={{ display: 'flex', gap: '15px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                  
+                  <div style={{ display: 'flex', gap: '20px', justifyContent: 'center', flexWrap: 'wrap' }}>
                     <button 
                       onClick={() => setVista('catalogo')}
                       style={{
-                        backgroundColor: colorPrincipal,
-                        color: '#fff',
+                        backgroundColor: '#fbbf24', // Amarillo cálido para resaltar
+                        color: '#000',
                         border: 'none',
-                        padding: '16px 36px',
+                        padding: '18px 40px',
                         borderRadius: '35px',
-                        fontSize: '1rem',
-                        fontWeight: 'bold',
+                        fontSize: '1.05rem',
+                        fontWeight: '900',
                         cursor: 'pointer',
-                        boxShadow: `0 10px 25px ${colorPrincipal}40`,
-                        transition: 'transform 0.2s'
+                        boxShadow: `0 10px 25px rgba(251, 191, 36, 0.4)`,
+                        transition: 'transform 0.2s',
+                        textTransform: 'uppercase'
                       }}
                     >
                       Ver Catálogo Completo
                     </button>
                     <a 
-                      href="https://wa.me/5492614603074?text=Hola!%20Quiero%20consultar%20por%20el%20catálogo%20mayorista"
+                      href="https://wa.me/2616408145?text=Hola!%20Quiero%20consultar%20por%20el%20catálogo%20mayorista"
                       target="_blank"
                       rel="noopener noreferrer"
                       style={{
-                        backgroundColor: '#fff',
-                        color: colorPrincipal,
-                        border: `2px solid ${colorPrincipal}`,
-                        padding: '16px 36px',
+                        backgroundColor: 'transparent',
+                        color: '#ffffff',
+                        border: `2px solid #ffffff`,
+                        padding: '18px 40px',
                         borderRadius: '35px',
-                        fontSize: '1rem',
+                        fontSize: '1.05rem',
                         fontWeight: 'bold',
                         cursor: 'pointer',
                         textDecoration: 'none',
                         display: 'inline-block',
-                        boxShadow: '0 5px 15px rgba(0,0,0,0.05)'
+                        transition: 'all 0.3s',
+                        textTransform: 'uppercase'
                       }}
+                      onMouseOver={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.1)'; }}
+                      onMouseOut={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
                     >
                       Consulta Mayorista
                     </a>
@@ -364,17 +422,17 @@ export default function DistribuidoraIndiaMendoza() {
                   Visítanos en <span style={{ color: colorPrincipal }}>Mendoza</span>
                 </h2>
                 <p style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '15px 0', fontSize: '1.05rem', color: '#4b5563' }}>
-                  <FaMapMarkerAlt color={colorPrincipal} size={20} /> Salta 1161, Ciudad, Mendoza
+                  <FaMapMarkerAlt color={colorPrincipal} size={20} /> Catamarca 44, Ciudad, Mendoza
                 </p>
                 <p style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '15px 0', fontSize: '1.05rem', color: '#4b5563' }}>
-                  <FaClock color={colorPrincipal} size={20} /> Lunes a Viernes: 09:00 a 18:00 hs
+                  <FaClock color={colorPrincipal} size={20} /> Lunes a Viernes: 09:00 a 19:00 hs
                 </p>
                 <p style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '15px 0', fontSize: '1.05rem', color: '#4b5563' }}>
                   <FaPhoneAlt color={colorPrincipal} size={20} /> Atención comercial personalizada
                 </p>
               </div>
               <div style={{ height: '300px', borderRadius: '25px', overflow: 'hidden', border: '1px solid #e5e7eb', boxShadow: '0 4px 15px rgba(0,0,0,0.05)' }}>
-                <iframe src="https://maps.google.com/maps?q=Salta%201161,%20Mendoza&t=&z=15&ie=UTF8&iwloc=&output=embed" width="100%" height="100%" style={{ border: 0 }} allowFullScreen={true} loading="lazy" title="Ubicación Distribuidora India"></iframe>
+                <iframe src="https://maps.google.com/maps?q=Catamarca%2044,%20Mendoza&t=&z=15&ie=UTF8&iwloc=&output=embed" width="100%" height="100%" style={{ border: 0 }} allowFullScreen={true} loading="lazy" title="Ubicación Distribuidora India"></iframe>
               </div>
             </div>
           </section>
