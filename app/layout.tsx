@@ -9,8 +9,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "ControlCel - Servicio Técnico",
-  description: "Reparación especializada de celulares y electrónica en Mendoza",
+  title: "Dsitribuidora India Mendoza ",
+  description: "Venta mayorista y minorista de productos de India en Mendoza, Argentina. Ofrecemos una amplia variedad de productos auténticos y de alta calidad.",
 };
 
 export default function RootLayout({
