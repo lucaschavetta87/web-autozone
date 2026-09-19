@@ -32,7 +32,7 @@ interface CartSidebarProps {
   setDireccion: (dir: string) => void;
 }
 
-const WHATSAPP_NUMERO = '5492614603074';
+const WHATSAPP_NUMERO = '5492616408145';
 
 export default function CartSidebar({
   carrito, setMostrarCarrito, modificarCantidad, totalCarrito,
