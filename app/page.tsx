@@ -9,18 +9,30 @@ import { FaCheckCircle, FaMapMarkerAlt, FaPhoneAlt, FaClock, FaTruck, FaShieldAl
 import Navbar from '../components/Navbar';
 import CatalogoView from '../components/CatalogoView';
 import CartSidebar from '../components/CartSidebar';
+
+// 1. NUEVAS INTERFACES (Compatibles con CatalogoView)
+interface Variedad {
+  id: string;
+  nombre: string;
+  codigo?: string;
+  imagen_url?: string;
+}
+
 interface Producto { 
-  id: number; 
+  id: number;
   nombre: string; 
   precio: number; 
   img: string; 
-  categoria: string; 
+  categoria: string;
+  subcategoria?: string; 
   descripcion?: string;
+  variedades?: Variedad[];
 }
 
 interface ItemCarrito { 
   producto: Producto; 
-  cantidad: number; 
+  cantidad: number;
+  variedad?: Variedad | null; // Guardar qué variedad se eligió
 }
 
 export default function DistribuidoraIndiaMendoza() {
@@ -93,12 +105,14 @@ export default function DistribuidoraIndiaMendoza() {
       
       if (data) {
         const mapeados = data.map((item: any) => ({
-          id: item.id,
+          id: Number(item.id),
           nombre: item.nombre,
           precio: Number(item.precio_mayorista || 0), 
           img: item.imagen_url || `https://picsum.photos/seed/${item.id}/300/300`,
           categoria: String(item.categoria || 'general').toLowerCase().trim(),
-          descripcion: item.descripcion || 'Producto directo importado de la India.'
+          subcategoria: item.subcategoria ? String(item.subcategoria).toLowerCase().trim() : undefined,
+          descripcion: item.descripcion || 'Producto directo importado de la India.',
+          variedades: Array.isArray(item.variedades) ? item.variedades : []
         }));
         setProductosBase(mapeados);
       }
@@ -132,11 +146,28 @@ export default function DistribuidoraIndiaMendoza() {
     return [...topNovedades, ...topNovedades, ...topNovedades]; 
   }, [productosBase]);
 
-  // --- MANEJO DEL CARRITO ---
-  const agregarAlCarrito = (producto: Producto) => {
+  // --- MANEJO DEL CARRITO (Actualizado para variedades y cantidad) ---
+  const agregarAlCarrito = (p: Producto | any, cantidad: number = 1, variedad?: Variedad | null) => {
+    // Normalizar el producto para asegurar que id es número
+    const producto: Producto = {
+      ...p,
+      id: typeof p.id === 'string' ? parseInt(p.id, 10) : p.id
+    };
+
     setCarrito(prev => {
-      const existe = prev.find(item => item.producto.id === producto.id);
-      return existe ? prev.map(item => item.producto.id === producto.id ? { ...item, cantidad: item.cantidad + 1 } : item) : [...prev, { producto, cantidad: 1 }];
+      // Buscar si ya existe el mismo producto Y la misma variedad
+      const index = prev.findIndex(item => 
+        item.producto.id === producto.id && 
+        item.variedad?.id === variedad?.id
+      );
+
+      if (index >= 0) {
+        const nuevoCarrito = [...prev];
+        nuevoCarrito[index].cantidad += cantidad;
+        return nuevoCarrito;
+      } else {
+        return [...prev, { producto, cantidad, variedad }];
+      }
     });
     setNotificacion("¡Producto agregado al pedido con éxito!");
   };
@@ -155,13 +186,15 @@ export default function DistribuidoraIndiaMendoza() {
   const totalCarrito = carrito.reduce((acc, item) => acc + (item.producto.precio * item.cantidad), 0);
   const cantidadTotal = carrito.reduce((acc, item) => acc + item.cantidad, 0);
 
+  // Mensaje de WhatsApp actualizado para incluir las variedades
   const finalizarCompraWhatsApp = () => {
     if (carrito.length === 0) return;
     
     let mensaje = `✨ *NUEVO PEDIDO - DISTRIBUIDORA INDIA MENDOZA* ✨\n\n`;
     
     carrito.forEach(item => { 
-      mensaje += `- ${item.cantidad}x ${item.producto.nombre} ($${(item.producto.precio * item.cantidad).toLocaleString('es-AR')})\n`; 
+      const nombreVariedad = item.variedad ? ` (${item.variedad.nombre})` : '';
+      mensaje += `- ${item.cantidad}x ${item.producto.nombre}${nombreVariedad} ($${(item.producto.precio * item.cantidad).toLocaleString('es-AR')})\n`; 
     });
     
     mensaje += `\n*Total estimado: $${totalCarrito.toLocaleString('es-AR')}*\n\n`;
