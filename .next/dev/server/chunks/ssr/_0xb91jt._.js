@@ -658,8 +658,7 @@ const cmpTexto = (a, b)=>String(a || '').localeCompare(String(b || ''), 'es', {
     });
 function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino, setBusquedaTermino, categoriaActiva, setCategoriaActiva, paginaActual, setPaginaActual, totalPaginas, agregarAlCarrito, cantidadTotal, setMostrarCarrito, azulModerno, novedades }) {
     const [productoSeleccionado, setProductoSeleccionado] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(null);
-    const [cantidadModal, setCantidadModal] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(1);
-    const [variedadModal, setVariedadModal] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(null);
+    const [cantidadesVariedades, setCantidadesVariedades] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])({});
     const [subcategoriaActiva, setSubcategoriaActiva] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])('todos');
     const [ordenFiltro, setOrdenFiltro] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])('carpeta');
     // Estados para lectura de Base de Datos y UI del Acordeón
@@ -760,8 +759,6 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
     ]);
     const principales = categorias.filter((c)=>IDS_PRINCIPALES.includes(String(c.id).toLowerCase())).sort((a, b)=>IDS_PRINCIPALES.indexOf(String(a.id).toLowerCase()) - IDS_PRINCIPALES.indexOf(String(b.id).toLowerCase()));
     const principalesFinal = CATEGORIAS_PRINCIPALES.map((p)=>principales.find((c)=>String(c.id).toLowerCase() === p.id) || p);
-    // En la web solo se muestran las "otras categorías" que tienen productos (incluye las que
-    // existen en los productos pero no están en la tabla de categorías)
     const otras = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useMemo"])(()=>{
         const idsTabla = new Set(categorias.map((c)=>String(c.id).toLowerCase()));
         const deTabla = categorias.filter((c)=>!IDS_PRINCIPALES.includes(String(c.id).toLowerCase()));
@@ -779,9 +776,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
     ]);
     const subsDe = (catId)=>{
         const mapa = new Map();
-        // Subcategorías creadas en la base de datos
         subcategoriasDB.filter((s)=>String(s.categoria).toLowerCase() === catId).forEach((s)=>mapa.set(String(s.nombre).trim().toLowerCase(), String(s.nombre).trim()));
-        // Subcategorías detectadas en los productos cargados
         Object.keys(conteosGlobales[catId]?.subs || {}).forEach((k)=>{
             if (!mapa.has(k)) mapa.set(k, capitalizar(k));
         });
@@ -799,7 +794,6 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
         productosFiltrados,
         categoriaActiva
     ]);
-    // Tarjetas visuales grandes: solo subcategorías con productos, con foto de un producto como respaldo
     const subcategoriasVisualesConConteo = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useMemo"])(()=>{
         if (categoriaActiva === 'todos') return [];
         return subsDe(categoriaActiva).filter((s)=>s.count > 0).map((s)=>({
@@ -825,7 +819,6 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
             if (ordenFiltro === 'menor_precio') return a.precio - b.precio;
             if (ordenFiltro === 'mayor_precio') return b.precio - a.precio;
             if (ordenFiltro === 'novedades') return (Number(b.id) || 0) - (Number(a.id) || 0);
-            // Por defecto: en el orden de las carpetas (marca > subcategoría > nombre). Sin subcategoría al final.
             const catCmp = cmpTexto(a.categoria, b.categoria);
             if (catCmp !== 0) return catCmp;
             const sinA = (a.subcategoria || '').trim() ? 0 : 1;
@@ -839,7 +832,6 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
         categoriaActiva,
         ordenFiltro
     ]);
-    // Dentro de una marca, en orden "por categoría", se muestran secciones por subcategoría
     const grupos = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useMemo"])(()=>{
         if (!(ordenFiltro === 'carpeta' && categoriaActiva !== 'todos' && subcategoriaActiva === 'todos')) return null;
         const etiquetas = new Map(subsDe(categoriaActiva).map((s)=>[
@@ -867,19 +859,33 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
     ]);
     const abrirModalProducto = (p)=>{
         setProductoSeleccionado(p);
-        setCantidadModal(1);
-        setVariedadModal(p.variedades && p.variedades.length > 0 ? p.variedades[0] : null);
+        const iniciales = {};
+        if (p.variedades && p.variedades.length > 0) {
+            p.variedades.forEach((v)=>{
+                iniciales[v.id] = 1;
+            });
+        } else {
+            iniciales['general'] = 1;
+        }
+        setCantidadesVariedades(iniciales);
     };
-    // Agrega al carrito y muestra un aviso breve
+    const cambiarCantidadVariedad = (id, delta)=>{
+        setCantidadesVariedades((prev)=>{
+            const actual = prev[id] || 1;
+            const nuevo = Math.max(1, Math.min(99, actual + delta));
+            return {
+                ...prev,
+                [id]: nuevo
+            };
+        });
+    };
     const agregar = (p, cantidad, variedad)=>{
         agregarAlCarrito(p, cantidad, variedad ?? null);
         setAviso(`${cantidad} × ${p.nombre}${variedad ? ` (${variedad.nombre})` : ''} agregado al carrito`);
         if (avisoTimer.current) clearTimeout(avisoTimer.current);
         avisoTimer.current = setTimeout(()=>setAviso(''), 2200);
     };
-    /* =========================================================
-     FUNCIONES DE UI PARA LA BARRA LATERAL (CARPETAS WEB)
-     ========================================================= */ const toggleCarpeta = (catId, e)=>{
+    const toggleCarpeta = (catId, e)=>{
         e.stopPropagation();
         setAbiertas((prev)=>({
                 ...prev,
@@ -888,7 +894,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
     };
     const manejarSeleccionCategoria = (catId)=>{
         setCategoriaActiva(catId);
-        setSubcategoriaActiva('todos'); // Al hacer clic en la categoría padre principal, mostramos 'todos' sus productos
+        setSubcategoriaActiva('todos');
         if (catId !== 'todos') setAbiertas((prev)=>({
                 ...prev,
                 [catId]: true
@@ -896,7 +902,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
     };
     const manejarSeleccionSubcategoria = (catId, subId)=>{
         setCategoriaActiva(catId);
-        setSubcategoriaActiva(subId); // Filtra exactamente por la subcategoría clickeada
+        setSubcategoriaActiva(subId);
     };
     const baseFila = (activa)=>({
             display: 'flex',
@@ -913,7 +919,6 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
             transition: 'all 0.2s',
             marginBottom: '2px'
         });
-    // Renderizador de carpetas estilizado (con puntito en lugar de iconos)
     const renderCarpetaSidebar = (cat)=>{
         const catId = String(cat.id).toLowerCase();
         const info = conteosGlobales[catId] || {
@@ -923,7 +928,6 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
         };
         const estaAbierta = abiertas[catId];
         const esCatActiva = categoriaActiva === catId && subcategoriaActiva === 'todos';
-        // En la web no se muestran carpetas vacías
         const subcarpetas = subsDe(catId).filter((s)=>s.count > 0);
         return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
             children: [
@@ -967,7 +971,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                             }
                         }, void 0, false, {
                             fileName: "[project]/components/CatalogoView.tsx",
-                            lineNumber: 335,
+                            lineNumber: 334,
                             columnNumber: 11
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -979,7 +983,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                             children: cat.label
                         }, void 0, false, {
                             fileName: "[project]/components/CatalogoView.tsx",
-                            lineNumber: 337,
+                            lineNumber: 336,
                             columnNumber: 11
                         }, this),
                         info.total > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -992,13 +996,13 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                             children: info.total
                         }, void 0, false, {
                             fileName: "[project]/components/CatalogoView.tsx",
-                            lineNumber: 339,
+                            lineNumber: 338,
                             columnNumber: 30
                         }, this)
                     ]
                 }, void 0, true, {
                     fileName: "[project]/components/CatalogoView.tsx",
-                    lineNumber: 323,
+                    lineNumber: 324,
                     columnNumber: 9
                 }, this),
                 estaAbierta && subcarpetas.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1039,7 +1043,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         }
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 355,
+                                        lineNumber: 353,
                                         columnNumber: 19
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1051,7 +1055,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         children: sub.label
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 357,
+                                        lineNumber: 355,
                                         columnNumber: 19
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1064,13 +1068,13 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         children: sub.count
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 359,
+                                        lineNumber: 357,
                                         columnNumber: 19
                                     }, this)
                                 ]
                             }, sub.key, true, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 347,
+                                lineNumber: 346,
                                 columnNumber: 17
                             }, this);
                         }),
@@ -1094,7 +1098,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                     }
                                 }, void 0, false, {
                                     fileName: "[project]/components/CatalogoView.tsx",
-                                    lineNumber: 369,
+                                    lineNumber: 367,
                                     columnNumber: 17
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1106,7 +1110,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                     children: "Otros"
                                 }, void 0, false, {
                                     fileName: "[project]/components/CatalogoView.tsx",
-                                    lineNumber: 370,
+                                    lineNumber: 368,
                                     columnNumber: 17
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1119,25 +1123,25 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                     children: info.sin
                                 }, void 0, false, {
                                     fileName: "[project]/components/CatalogoView.tsx",
-                                    lineNumber: 371,
+                                    lineNumber: 369,
                                     columnNumber: 17
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/CatalogoView.tsx",
-                            lineNumber: 365,
+                            lineNumber: 363,
                             columnNumber: 15
                         }, this)
                     ]
                 }, void 0, true, {
                     fileName: "[project]/components/CatalogoView.tsx",
-                    lineNumber: 343,
+                    lineNumber: 342,
                     columnNumber: 11
                 }, this)
             ]
         }, catId, true, {
             fileName: "[project]/components/CatalogoView.tsx",
-            lineNumber: 322,
+            lineNumber: 323,
             columnNumber: 7
         }, this);
     };
@@ -1205,9 +1209,6 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
         .selector-cantidad button:hover { background: #e5e7eb; color: ${azulModerno}; }
         .selector-cantidad span { width: 32px; text-align: center; font-size: 0.95rem; font-weight: 800; color: #1f2937; }
 
-        .chip-variedad { padding: 6px 14px; border-radius: 999px; border: 1px solid #e5e7eb; font-size: 0.8rem; font-weight: 700; cursor: pointer; transition: all 0.2s; color: #4b5563; background: #fff; }
-        .chip-variedad.activa { border-color: ${azulModerno}; background: ${azulModerno}; color: #fff; }
-
         .aviso-carrito { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); background: #111827; color: #fff; padding: 12px 20px; border-radius: 999px; font-size: 0.88rem; font-weight: 600; display: flex; align-items: center; gap: 10px; z-index: 6000; box-shadow: 0 10px 30px rgba(0,0,0,0.25); max-width: 90vw; }
 
         @media (max-width: 860px) {
@@ -1221,7 +1222,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
       `
             }, void 0, false, {
                 fileName: "[project]/components/CatalogoView.tsx",
-                lineNumber: 386,
+                lineNumber: 384,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1246,7 +1247,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                 children: marca.descripcion
                             }, void 0, false, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 470,
+                                lineNumber: 465,
                                 columnNumber: 15
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h3", {
@@ -1260,7 +1261,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                 children: marca.nombre
                             }, void 0, false, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 471,
+                                lineNumber: 466,
                                 columnNumber: 15
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1275,19 +1276,19 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 472,
+                                lineNumber: 467,
                                 columnNumber: 15
                             }, this)
                         ]
                     }, marca.id, true, {
                         fileName: "[project]/components/CatalogoView.tsx",
-                        lineNumber: 464,
+                        lineNumber: 459,
                         columnNumber: 13
                     }, this);
                 })
             }, void 0, false, {
                 fileName: "[project]/components/CatalogoView.tsx",
-                lineNumber: 456,
+                lineNumber: 451,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1305,7 +1306,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                 "aria-label": "Buscar productos"
                             }, void 0, false, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 482,
+                                lineNumber: 477,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1322,7 +1323,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         color: azulModerno
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 492,
+                                        lineNumber: 487,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h4", {
@@ -1334,13 +1335,13 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         children: "Filtros"
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 493,
+                                        lineNumber: 488,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 491,
+                                lineNumber: 486,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("select", {
@@ -1353,7 +1354,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         children: "Por categoría"
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 501,
+                                        lineNumber: 496,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -1361,7 +1362,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         children: "Novedades"
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 502,
+                                        lineNumber: 497,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -1369,7 +1370,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         children: "Más Vendidos"
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 503,
+                                        lineNumber: 498,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -1377,7 +1378,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         children: "Menor Precio"
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 504,
+                                        lineNumber: 499,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -1385,13 +1386,13 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         children: "Mayor Precio"
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 505,
+                                        lineNumber: 500,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 496,
+                                lineNumber: 491,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1417,14 +1418,14 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                 }
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 514,
+                                                lineNumber: 509,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                 children: "Todo el catálogo"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 515,
+                                                lineNumber: 510,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1437,13 +1438,13 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                 children: productosFiltrados.length
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 516,
+                                                lineNumber: 511,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 510,
+                                        lineNumber: 505,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1458,7 +1459,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         children: "Marcas principales"
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 519,
+                                        lineNumber: 514,
                                         columnNumber: 13
                                     }, this),
                                     principalesFinal.map((cat)=>renderCarpetaSidebar(cat)),
@@ -1488,7 +1489,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                         children: mostrarOtras ? '▼' : '▶'
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/CatalogoView.tsx",
-                                                        lineNumber: 530,
+                                                        lineNumber: 525,
                                                         columnNumber: 19
                                                     }, this),
                                                     "Otras categorías (",
@@ -1497,7 +1498,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 526,
+                                                lineNumber: 521,
                                                 columnNumber: 17
                                             }, this),
                                             mostrarOtras && otras.map((cat)=>renderCarpetaSidebar(cat))
@@ -1506,13 +1507,13 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 509,
+                                lineNumber: 504,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/CatalogoView.tsx",
-                        lineNumber: 480,
+                        lineNumber: 475,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("main", {
@@ -1526,7 +1527,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         children: "Inicio"
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 543,
+                                        lineNumber: 538,
                                         columnNumber: 13
                                     }, this),
                                     " » ",
@@ -1535,7 +1536,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         children: "Productos"
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 543,
+                                        lineNumber: 538,
                                         columnNumber: 90
                                     }, this),
                                     categoriaActiva !== 'todos' && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Fragment"], {
@@ -1546,7 +1547,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                 children: etiquetaCategoriaActiva
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 544,
+                                                lineNumber: 539,
                                                 columnNumber: 50
                                             }, this)
                                         ]
@@ -1558,7 +1559,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                 children: capitalizar(subcategoriaActiva)
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 545,
+                                                lineNumber: 540,
                                                 columnNumber: 87
                                             }, this)
                                         ]
@@ -1566,7 +1567,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 542,
+                                lineNumber: 537,
                                 columnNumber: 11
                             }, this),
                             categoriaActiva !== 'todos' && subcategoriaActiva === 'todos' && subcategoriasVisualesConConteo.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1581,7 +1582,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                 loading: "lazy"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 553,
+                                                lineNumber: 548,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1598,7 +1599,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                         children: sub.label
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/CatalogoView.tsx",
-                                                        lineNumber: 555,
+                                                        lineNumber: 550,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1613,24 +1614,24 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/CatalogoView.tsx",
-                                                        lineNumber: 556,
+                                                        lineNumber: 551,
                                                         columnNumber: 21
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 554,
+                                                lineNumber: 549,
                                                 columnNumber: 19
                                             }, this)
                                         ]
                                     }, `visual-${sub.key}`, true, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 552,
+                                        lineNumber: 547,
                                         columnNumber: 17
                                     }, this))
                             }, void 0, false, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 550,
+                                lineNumber: 545,
                                 columnNumber: 13
                             }, this),
                             productosFinales.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1647,7 +1648,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 564,
+                                lineNumber: 559,
                                 columnNumber: 13
                             }, this),
                             productosFinales.length === 0 ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1662,7 +1663,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                 children: "No se encontraron artículos con estos filtros."
                             }, void 0, false, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 571,
+                                lineNumber: 566,
                                 columnNumber: 13
                             }, this) : grupos ? grupos.map((g)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                     className: "grupo-productos",
@@ -1674,7 +1675,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                     children: g.titulo
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/CatalogoView.tsx",
-                                                    lineNumber: 578,
+                                                    lineNumber: 573,
                                                     columnNumber: 19
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1685,13 +1686,13 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/components/CatalogoView.tsx",
-                                                    lineNumber: 579,
+                                                    lineNumber: 574,
                                                     columnNumber: 19
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/components/CatalogoView.tsx",
-                                            lineNumber: 577,
+                                            lineNumber: 572,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1703,18 +1704,18 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                     agregar: agregar
                                                 }, p.id, false, {
                                                     fileName: "[project]/components/CatalogoView.tsx",
-                                                    lineNumber: 583,
+                                                    lineNumber: 578,
                                                     columnNumber: 21
                                                 }, this))
                                         }, void 0, false, {
                                             fileName: "[project]/components/CatalogoView.tsx",
-                                            lineNumber: 581,
+                                            lineNumber: 576,
                                             columnNumber: 17
                                         }, this)
                                     ]
                                 }, g.key, true, {
                                     fileName: "[project]/components/CatalogoView.tsx",
-                                    lineNumber: 576,
+                                    lineNumber: 571,
                                     columnNumber: 15
                                 }, this)) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                 className: "grid-productos",
@@ -1725,24 +1726,24 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         agregar: agregar
                                     }, p.id, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 591,
+                                        lineNumber: 586,
                                         columnNumber: 17
                                     }, this))
                             }, void 0, false, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 589,
+                                lineNumber: 584,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/CatalogoView.tsx",
-                        lineNumber: 540,
+                        lineNumber: 535,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/CatalogoView.tsx",
-                lineNumber: 478,
+                lineNumber: 473,
                 columnNumber: 7
             }, this),
             productoSeleccionado && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1769,14 +1770,14 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                         onClick: ()=>setProductoSeleccionado(null)
                     }, void 0, false, {
                         fileName: "[project]/components/CatalogoView.tsx",
-                        lineNumber: 601,
+                        lineNumber: 596,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                         style: {
                             position: 'relative',
                             width: '100%',
-                            maxWidth: '440px',
+                            maxWidth: '750px',
                             backgroundColor: '#fff',
                             borderRadius: '24px',
                             overflow: 'hidden',
@@ -1811,38 +1812,116 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                     size: 16
                                 }, void 0, false, {
                                     fileName: "[project]/components/CatalogoView.tsx",
-                                    lineNumber: 604,
+                                    lineNumber: 600,
                                     columnNumber: 15
                                 }, this)
                             }, void 0, false, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 603,
+                                lineNumber: 599,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                 style: {
-                                    width: '100%',
-                                    height: '280px',
-                                    backgroundColor: '#f9fafb',
-                                    flexShrink: 0
+                                    display: 'flex',
+                                    gap: '20px',
+                                    padding: '24px',
+                                    borderBottom: '1px solid #f3f4f6',
+                                    alignItems: 'center',
+                                    flexWrap: 'wrap'
                                 },
-                                children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("img", {
-                                    src: variedadModal?.imagen_url || productoSeleccionado.img,
-                                    alt: productoSeleccionado.nombre,
-                                    style: {
-                                        width: '100%',
-                                        height: '100%',
-                                        objectFit: 'contain',
-                                        padding: '20px'
-                                    }
-                                }, void 0, false, {
-                                    fileName: "[project]/components/CatalogoView.tsx",
-                                    lineNumber: 607,
-                                    columnNumber: 15
-                                }, this)
-                            }, void 0, false, {
+                                children: [
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                        style: {
+                                            width: '90px',
+                                            height: '90px',
+                                            backgroundColor: '#f9fafb',
+                                            borderRadius: '12px',
+                                            overflow: 'hidden',
+                                            flexShrink: 0,
+                                            border: '1px solid #e5e7eb'
+                                        },
+                                        children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("img", {
+                                            src: productoSeleccionado.img,
+                                            alt: productoSeleccionado.nombre,
+                                            style: {
+                                                width: '100%',
+                                                height: '100%',
+                                                objectFit: 'contain',
+                                                padding: '5px'
+                                            }
+                                        }, void 0, false, {
+                                            fileName: "[project]/components/CatalogoView.tsx",
+                                            lineNumber: 606,
+                                            columnNumber: 17
+                                        }, this)
+                                    }, void 0, false, {
+                                        fileName: "[project]/components/CatalogoView.tsx",
+                                        lineNumber: 605,
+                                        columnNumber: 15
+                                    }, this),
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                        style: {
+                                            flex: 1,
+                                            minWidth: '200px'
+                                        },
+                                        children: [
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                style: {
+                                                    fontSize: '0.75rem',
+                                                    textTransform: 'uppercase',
+                                                    color: azulModerno,
+                                                    fontWeight: '800',
+                                                    letterSpacing: '1px'
+                                                },
+                                                children: [
+                                                    capitalizar((productoSeleccionado.categoria || '').replace(/_/g, ' ')),
+                                                    " ",
+                                                    productoSeleccionado.subcategoria && productoSeleccionado.subcategoria !== SIN_SUB ? `» ${capitalizar(productoSeleccionado.subcategoria)}` : ''
+                                                ]
+                                            }, void 0, true, {
+                                                fileName: "[project]/components/CatalogoView.tsx",
+                                                lineNumber: 609,
+                                                columnNumber: 17
+                                            }, this),
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h3", {
+                                                style: {
+                                                    margin: '4px 0 6px 0',
+                                                    fontSize: '1.25rem',
+                                                    fontWeight: '800',
+                                                    color: '#1f2937',
+                                                    lineHeight: '1.3'
+                                                },
+                                                children: productoSeleccionado.nombre
+                                            }, void 0, false, {
+                                                fileName: "[project]/components/CatalogoView.tsx",
+                                                lineNumber: 612,
+                                                columnNumber: 17
+                                            }, this),
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                style: {
+                                                    fontSize: '1.15rem',
+                                                    fontWeight: '900',
+                                                    color: '#111827'
+                                                },
+                                                children: [
+                                                    "$",
+                                                    productoSeleccionado.precio.toLocaleString('es-AR')
+                                                ]
+                                            }, void 0, true, {
+                                                fileName: "[project]/components/CatalogoView.tsx",
+                                                lineNumber: 615,
+                                                columnNumber: 17
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "[project]/components/CatalogoView.tsx",
+                                        lineNumber: 608,
+                                        columnNumber: 15
+                                    }, this)
+                                ]
+                            }, void 0, true, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 606,
+                                lineNumber: 604,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1853,148 +1932,365 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                     gap: '15px'
                                 },
                                 children: [
-                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
-                                        style: {
-                                            fontSize: '0.75rem',
-                                            textTransform: 'uppercase',
-                                            color: azulModerno,
-                                            fontWeight: '800',
-                                            letterSpacing: '1px'
-                                        },
-                                        children: [
-                                            capitalizar((productoSeleccionado.categoria || '').replace(/_/g, ' ')),
-                                            " ",
-                                            productoSeleccionado.subcategoria && productoSeleccionado.subcategoria !== SIN_SUB ? `» ${capitalizar(productoSeleccionado.subcategoria)}` : ''
-                                        ]
-                                    }, void 0, true, {
-                                        fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 614,
-                                        columnNumber: 15
-                                    }, this),
-                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h3", {
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h4", {
                                         style: {
                                             margin: 0,
-                                            fontSize: '1.2rem',
+                                            fontSize: '1.1rem',
                                             fontWeight: '800',
-                                            color: '#1f2937',
-                                            lineHeight: '1.4'
+                                            color: '#1f2937'
                                         },
-                                        children: productoSeleccionado.nombre
+                                        children: "Opciones disponibles"
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 617,
+                                        lineNumber: 623,
                                         columnNumber: 15
                                     }, this),
-                                    productoSeleccionado.variedades && productoSeleccionado.variedades.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                                        children: [
-                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
-                                                style: {
-                                                    fontSize: '0.8rem',
-                                                    fontWeight: '700',
-                                                    color: '#6b7280',
-                                                    display: 'block',
-                                                    marginBottom: '8px'
-                                                },
-                                                children: "ELEGÍ UNA VARIEDAD:"
-                                            }, void 0, false, {
-                                                fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 623,
-                                                columnNumber: 19
-                                            }, this),
-                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                                                style: {
-                                                    display: 'flex',
-                                                    gap: '8px',
-                                                    flexWrap: 'wrap'
-                                                },
-                                                children: productoSeleccionado.variedades.map((v)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
-                                                        className: `chip-variedad ${variedadModal?.id === v.id ? 'activa' : ''}`,
-                                                        onClick: ()=>setVariedadModal(v),
-                                                        children: v.nombre
-                                                    }, v.id, false, {
+                                    productoSeleccionado.variedades && productoSeleccionado.variedades.length > 0 ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                        style: {
+                                            overflowX: 'auto'
+                                        },
+                                        children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("table", {
+                                            style: {
+                                                width: '100%',
+                                                borderCollapse: 'collapse',
+                                                fontSize: '0.88rem',
+                                                minWidth: '500px'
+                                            },
+                                            children: [
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("thead", {
+                                                    children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("tr", {
+                                                        style: {
+                                                            borderBottom: '2px solid #e5e7eb',
+                                                            textAlign: 'left',
+                                                            color: '#6b7280',
+                                                            fontSize: '0.78rem',
+                                                            textTransform: 'uppercase',
+                                                            letterSpacing: '0.5px'
+                                                        },
+                                                        children: [
+                                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("th", {
+                                                                style: {
+                                                                    padding: '10px 12px'
+                                                                },
+                                                                children: "Miniatura"
+                                                            }, void 0, false, {
+                                                                fileName: "[project]/components/CatalogoView.tsx",
+                                                                lineNumber: 630,
+                                                                columnNumber: 25
+                                                            }, this),
+                                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("th", {
+                                                                style: {
+                                                                    padding: '10px 12px'
+                                                                },
+                                                                children: "Variaciones"
+                                                            }, void 0, false, {
+                                                                fileName: "[project]/components/CatalogoView.tsx",
+                                                                lineNumber: 631,
+                                                                columnNumber: 25
+                                                            }, this),
+                                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("th", {
+                                                                style: {
+                                                                    padding: '10px 12px'
+                                                                },
+                                                                children: "Precio"
+                                                            }, void 0, false, {
+                                                                fileName: "[project]/components/CatalogoView.tsx",
+                                                                lineNumber: 632,
+                                                                columnNumber: 25
+                                                            }, this),
+                                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("th", {
+                                                                style: {
+                                                                    padding: '10px 12px',
+                                                                    textAlign: 'center'
+                                                                },
+                                                                children: "Cantidad"
+                                                            }, void 0, false, {
+                                                                fileName: "[project]/components/CatalogoView.tsx",
+                                                                lineNumber: 633,
+                                                                columnNumber: 25
+                                                            }, this),
+                                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("th", {
+                                                                style: {
+                                                                    padding: '10px 12px',
+                                                                    textAlign: 'right'
+                                                                },
+                                                                children: "Acción"
+                                                            }, void 0, false, {
+                                                                fileName: "[project]/components/CatalogoView.tsx",
+                                                                lineNumber: 634,
+                                                                columnNumber: 25
+                                                            }, this)
+                                                        ]
+                                                    }, void 0, true, {
                                                         fileName: "[project]/components/CatalogoView.tsx",
-                                                        lineNumber: 626,
+                                                        lineNumber: 629,
                                                         columnNumber: 23
-                                                    }, this))
-                                            }, void 0, false, {
-                                                fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 624,
-                                                columnNumber: 19
-                                            }, this)
-                                        ]
-                                    }, void 0, true, {
+                                                    }, this)
+                                                }, void 0, false, {
+                                                    fileName: "[project]/components/CatalogoView.tsx",
+                                                    lineNumber: 628,
+                                                    columnNumber: 21
+                                                }, this),
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("tbody", {
+                                                    children: productoSeleccionado.variedades.map((v)=>{
+                                                        const foto = v.imagen_url || productoSeleccionado.img;
+                                                        const cant = cantidadesVariedades[v.id] || 1;
+                                                        return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("tr", {
+                                                            style: {
+                                                                borderBottom: '1px solid #f3f4f6'
+                                                            },
+                                                            children: [
+                                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("td", {
+                                                                    style: {
+                                                                        padding: '12px'
+                                                                    },
+                                                                    children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                                                        style: {
+                                                                            width: '45px',
+                                                                            height: '45px',
+                                                                            borderRadius: '8px',
+                                                                            overflow: 'hidden',
+                                                                            background: '#f9fafb',
+                                                                            border: '1px solid #e5e7eb',
+                                                                            display: 'flex',
+                                                                            alignItems: 'center',
+                                                                            justifyContent: 'center'
+                                                                        },
+                                                                        children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("img", {
+                                                                            src: foto,
+                                                                            alt: v.nombre,
+                                                                            style: {
+                                                                                width: '100%',
+                                                                                height: '100%',
+                                                                                objectFit: 'cover'
+                                                                            }
+                                                                        }, void 0, false, {
+                                                                            fileName: "[project]/components/CatalogoView.tsx",
+                                                                            lineNumber: 645,
+                                                                            columnNumber: 33
+                                                                        }, this)
+                                                                    }, void 0, false, {
+                                                                        fileName: "[project]/components/CatalogoView.tsx",
+                                                                        lineNumber: 644,
+                                                                        columnNumber: 31
+                                                                    }, this)
+                                                                }, void 0, false, {
+                                                                    fileName: "[project]/components/CatalogoView.tsx",
+                                                                    lineNumber: 643,
+                                                                    columnNumber: 29
+                                                                }, this),
+                                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("td", {
+                                                                    style: {
+                                                                        padding: '12px',
+                                                                        fontWeight: '700',
+                                                                        color: '#1f2937'
+                                                                    },
+                                                                    children: [
+                                                                        v.nombre,
+                                                                        v.codigo && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                                                            style: {
+                                                                                fontSize: '0.7rem',
+                                                                                color: '#9ca3af',
+                                                                                fontFamily: 'monospace'
+                                                                            },
+                                                                            children: v.codigo
+                                                                        }, void 0, false, {
+                                                                            fileName: "[project]/components/CatalogoView.tsx",
+                                                                            lineNumber: 650,
+                                                                            columnNumber: 44
+                                                                        }, this)
+                                                                    ]
+                                                                }, void 0, true, {
+                                                                    fileName: "[project]/components/CatalogoView.tsx",
+                                                                    lineNumber: 648,
+                                                                    columnNumber: 29
+                                                                }, this),
+                                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("td", {
+                                                                    style: {
+                                                                        padding: '12px',
+                                                                        fontWeight: '800',
+                                                                        color: '#1f2937'
+                                                                    },
+                                                                    children: [
+                                                                        "$",
+                                                                        productoSeleccionado.precio.toLocaleString('es-AR')
+                                                                    ]
+                                                                }, void 0, true, {
+                                                                    fileName: "[project]/components/CatalogoView.tsx",
+                                                                    lineNumber: 652,
+                                                                    columnNumber: 29
+                                                                }, this),
+                                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("td", {
+                                                                    style: {
+                                                                        padding: '12px',
+                                                                        textAlign: 'center'
+                                                                    },
+                                                                    children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                                                        className: "selector-cantidad",
+                                                                        style: {
+                                                                            height: '36px',
+                                                                            display: 'inline-flex',
+                                                                            margin: '0 auto'
+                                                                        },
+                                                                        children: [
+                                                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
+                                                                                onClick: ()=>cambiarCantidadVariedad(v.id, -1),
+                                                                                "aria-label": "Quitar uno",
+                                                                                children: "-"
+                                                                            }, void 0, false, {
+                                                                                fileName: "[project]/components/CatalogoView.tsx",
+                                                                                lineNumber: 657,
+                                                                                columnNumber: 33
+                                                                            }, this),
+                                                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                                                children: cant
+                                                                            }, void 0, false, {
+                                                                                fileName: "[project]/components/CatalogoView.tsx",
+                                                                                lineNumber: 658,
+                                                                                columnNumber: 33
+                                                                            }, this),
+                                                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
+                                                                                onClick: ()=>cambiarCantidadVariedad(v.id, 1),
+                                                                                "aria-label": "Agregar uno",
+                                                                                children: "+"
+                                                                            }, void 0, false, {
+                                                                                fileName: "[project]/components/CatalogoView.tsx",
+                                                                                lineNumber: 659,
+                                                                                columnNumber: 33
+                                                                            }, this)
+                                                                        ]
+                                                                    }, void 0, true, {
+                                                                        fileName: "[project]/components/CatalogoView.tsx",
+                                                                        lineNumber: 656,
+                                                                        columnNumber: 31
+                                                                    }, this)
+                                                                }, void 0, false, {
+                                                                    fileName: "[project]/components/CatalogoView.tsx",
+                                                                    lineNumber: 655,
+                                                                    columnNumber: 29
+                                                                }, this),
+                                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("td", {
+                                                                    style: {
+                                                                        padding: '12px',
+                                                                        textAlign: 'right'
+                                                                    },
+                                                                    children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
+                                                                        onClick: ()=>{
+                                                                            agregar(productoSeleccionado, cant, v);
+                                                                            setProductoSeleccionado(null);
+                                                                        },
+                                                                        style: {
+                                                                            padding: '9px 16px',
+                                                                            borderRadius: '10px',
+                                                                            border: 'none',
+                                                                            backgroundColor: '#3f352f',
+                                                                            color: '#fff',
+                                                                            fontWeight: '800',
+                                                                            cursor: 'pointer',
+                                                                            fontSize: '0.78rem',
+                                                                            whiteSpace: 'nowrap',
+                                                                            boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
+                                                                        },
+                                                                        children: "AÑADIR AL CARRITO"
+                                                                    }, void 0, false, {
+                                                                        fileName: "[project]/components/CatalogoView.tsx",
+                                                                        lineNumber: 663,
+                                                                        columnNumber: 31
+                                                                    }, this)
+                                                                }, void 0, false, {
+                                                                    fileName: "[project]/components/CatalogoView.tsx",
+                                                                    lineNumber: 662,
+                                                                    columnNumber: 29
+                                                                }, this)
+                                                            ]
+                                                        }, v.id, true, {
+                                                            fileName: "[project]/components/CatalogoView.tsx",
+                                                            lineNumber: 642,
+                                                            columnNumber: 27
+                                                        }, this);
+                                                    })
+                                                }, void 0, false, {
+                                                    fileName: "[project]/components/CatalogoView.tsx",
+                                                    lineNumber: 637,
+                                                    columnNumber: 21
+                                                }, this)
+                                            ]
+                                        }, void 0, true, {
+                                            fileName: "[project]/components/CatalogoView.tsx",
+                                            lineNumber: 627,
+                                            columnNumber: 19
+                                        }, this)
+                                    }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 622,
+                                        lineNumber: 626,
                                         columnNumber: 17
-                                    }, this),
-                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                    }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                         style: {
                                             display: 'flex',
                                             alignItems: 'center',
                                             justifyContent: 'space-between',
-                                            marginTop: '10px',
-                                            flexWrap: 'wrap',
-                                            gap: '10px'
+                                            padding: '15px 0'
                                         },
                                         children: [
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                 style: {
-                                                    fontSize: '1.8rem',
+                                                    fontSize: '1.4rem',
                                                     fontWeight: '900',
                                                     color: '#1f2937'
                                                 },
                                                 children: [
                                                     "$",
-                                                    (productoSeleccionado.precio * cantidadModal).toLocaleString('es-AR')
+                                                    productoSeleccionado.precio.toLocaleString('es-AR')
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 639,
-                                                columnNumber: 17
+                                                lineNumber: 681,
+                                                columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                                 style: {
                                                     display: 'flex',
-                                                    gap: '10px'
+                                                    gap: '12px',
+                                                    alignItems: 'center'
                                                 },
                                                 children: [
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                                         className: "selector-cantidad",
                                                         children: [
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
-                                                                onClick: ()=>setCantidadModal((c)=>Math.max(1, c - 1)),
+                                                                onClick: ()=>cambiarCantidadVariedad('general', -1),
                                                                 "aria-label": "Quitar uno",
                                                                 children: "-"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                                lineNumber: 645,
-                                                                columnNumber: 21
+                                                                lineNumber: 686,
+                                                                columnNumber: 23
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
-                                                                children: cantidadModal
+                                                                children: cantidadesVariedades['general'] || 1
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                                lineNumber: 646,
-                                                                columnNumber: 21
+                                                                lineNumber: 687,
+                                                                columnNumber: 23
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
-                                                                onClick: ()=>setCantidadModal((c)=>Math.min(99, c + 1)),
+                                                                onClick: ()=>cambiarCantidadVariedad('general', 1),
                                                                 "aria-label": "Agregar uno",
                                                                 children: "+"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                                lineNumber: 647,
-                                                                columnNumber: 21
+                                                                lineNumber: 688,
+                                                                columnNumber: 23
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/CatalogoView.tsx",
-                                                        lineNumber: 644,
-                                                        columnNumber: 19
+                                                        lineNumber: 685,
+                                                        columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
                                                         onClick: ()=>{
-                                                            agregar(productoSeleccionado, cantidadModal, variedadModal);
+                                                            agregar(productoSeleccionado, cantidadesVariedades['general'] || 1, null);
                                                             setProductoSeleccionado(null);
                                                         },
                                                         style: {
@@ -2016,60 +2312,44 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                                 size: 16
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                                lineNumber: 656,
-                                                                columnNumber: 21
+                                                                lineNumber: 697,
+                                                                columnNumber: 23
                                                             }, this),
-                                                            " AGREGAR"
+                                                            " AÑADIR AL CARRITO"
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/CatalogoView.tsx",
-                                                        lineNumber: 649,
-                                                        columnNumber: 19
+                                                        lineNumber: 690,
+                                                        columnNumber: 21
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 643,
-                                                columnNumber: 17
+                                                lineNumber: 684,
+                                                columnNumber: 19
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 638,
-                                        columnNumber: 15
-                                    }, this),
-                                    cantidadModal > 1 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
-                                        style: {
-                                            fontSize: '0.8rem',
-                                            color: '#6b7280',
-                                            marginTop: '-8px'
-                                        },
-                                        children: [
-                                            cantidadModal,
-                                            " × $",
-                                            productoSeleccionado.precio.toLocaleString('es-AR')
-                                        ]
-                                    }, void 0, true, {
-                                        fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 661,
+                                        lineNumber: 680,
                                         columnNumber: 17
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 613,
+                                lineNumber: 622,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/CatalogoView.tsx",
-                        lineNumber: 602,
+                        lineNumber: 597,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/CatalogoView.tsx",
-                lineNumber: 600,
+                lineNumber: 595,
                 columnNumber: 9
             }, this),
             aviso && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2081,7 +2361,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                         color: "#34d399"
                     }, void 0, false, {
                         fileName: "[project]/components/CatalogoView.tsx",
-                        lineNumber: 674,
+                        lineNumber: 711,
                         columnNumber: 11
                     }, this),
                     " ",
@@ -2089,7 +2369,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/CatalogoView.tsx",
-                lineNumber: 673,
+                lineNumber: 710,
                 columnNumber: 9
             }, this),
             cantidadTotal > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -2118,7 +2398,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                         size: 22
                     }, void 0, false, {
                         fileName: "[project]/components/CatalogoView.tsx",
-                        lineNumber: 686,
+                        lineNumber: 723,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2140,19 +2420,19 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                         children: cantidadTotal
                     }, void 0, false, {
                         fileName: "[project]/components/CatalogoView.tsx",
-                        lineNumber: 687,
+                        lineNumber: 724,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/CatalogoView.tsx",
-                lineNumber: 680,
+                lineNumber: 717,
                 columnNumber: 9
             }, this)
         ]
     }, void 0, true, {
         fileName: "[project]/components/CatalogoView.tsx",
-        lineNumber: 384,
+        lineNumber: 382,
         columnNumber: 5
     }, this);
 }
@@ -2174,12 +2454,12 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                     loading: "lazy"
                 }, void 0, false, {
                     fileName: "[project]/components/CatalogoView.tsx",
-                    lineNumber: 707,
+                    lineNumber: 744,
                     columnNumber: 9
                 }, this)
             }, void 0, false, {
                 fileName: "[project]/components/CatalogoView.tsx",
-                lineNumber: 706,
+                lineNumber: 743,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2209,7 +2489,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                         children: p.nombre
                     }, void 0, false, {
                         fileName: "[project]/components/CatalogoView.tsx",
-                        lineNumber: 710,
+                        lineNumber: 747,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2232,7 +2512,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 714,
+                                lineNumber: 751,
                                 columnNumber: 11
                             }, this),
                             tieneVariedades ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Fragment"], {
@@ -2249,16 +2529,16 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 720,
+                                        lineNumber: 757,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
                                         className: "btn-variedad",
                                         onClick: ()=>abrirModalProducto(p),
-                                        children: "ELEGIR VARIEDAD"
+                                        children: "OPCIONES DISPONIBLES"
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 723,
+                                        lineNumber: 760,
                                         columnNumber: 15
                                     }, this)
                                 ]
@@ -2277,14 +2557,14 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                 children: "-"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 730,
+                                                lineNumber: 767,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                 children: cantidad
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 731,
+                                                lineNumber: 768,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -2293,13 +2573,13 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                 children: "+"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 732,
+                                                lineNumber: 769,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 729,
+                                        lineNumber: 766,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -2324,38 +2604,38 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                 size: 14
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 738,
+                                                lineNumber: 775,
                                                 columnNumber: 17
                                             }, this),
                                             " AGREGAR"
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 734,
+                                        lineNumber: 771,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 728,
+                                lineNumber: 765,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/CatalogoView.tsx",
-                        lineNumber: 713,
+                        lineNumber: 750,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/CatalogoView.tsx",
-                lineNumber: 709,
+                lineNumber: 746,
                 columnNumber: 7
             }, this)
         ]
     }, void 0, true, {
         fileName: "[project]/components/CatalogoView.tsx",
-        lineNumber: 705,
+        lineNumber: 742,
         columnNumber: 5
     }, this);
 }
@@ -2452,7 +2732,8 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
             startY += 10;
             doc.setFont("helvetica", "normal");
             carrito.forEach((item)=>{
-                const nombreTruncado = item.producto.nombre.length > 50 ? item.producto.nombre.substring(0, 47) + "..." : item.producto.nombre;
+                const detalleNombre = item.variedad ? `${item.producto.nombre} (${item.variedad.nombre})` : item.producto.nombre;
+                const nombreTruncado = detalleNombre.length > 50 ? detalleNombre.substring(0, 47) + "..." : detalleNombre;
                 doc.text(`${item.cantidad}x  ${nombreTruncado}`, 20, startY);
                 doc.text(`$ ${(item.producto.precio * item.cantidad).toLocaleString('es-AR')}`, 190, startY, {
                     align: 'right'
@@ -2490,7 +2771,6 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
         }
         try {
             setGuardando(true);
-            // 1. Guardar el pedido en la base de datos de Supabase para que aparezca en el sistema de gestión
             const direccionCompleta = metodoEnvio === 'envio' ? `${direccion}, ${departamento}, ${provincia}` : 'Retiro en local';
             const { error: errorSupabase } = await __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$supabase$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["supabase"].from('pedidos_web').insert([
                 {
@@ -2520,12 +2800,12 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
             }
             mensaje += `*Detalle del Pedido:*\n`;
             carrito.forEach((item)=>{
-                mensaje += `- ${item.cantidad}x ${item.producto.nombre} ($${(item.producto.precio * item.cantidad).toLocaleString('es-AR')})\n`;
+                const textoVariedad = item.variedad ? ` (${item.variedad.nombre})` : '';
+                mensaje += `- ${item.cantidad}x ${item.producto.nombre}${textoVariedad} ($${(item.producto.precio * item.cantidad).toLocaleString('es-AR')})\n`;
             });
             mensaje += `\n💰 *Total estimado: $${totalCarrito.toLocaleString('es-AR')}*\n\n`;
             mensaje += `¿Me confirman disponibilidad y medios de pago por favor?`;
             window.open(`https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(mensaje)}`, '_blank');
-            // Cerrar carrito / modal
             setPasoCheckout(false);
             setMostrarCarrito(false);
         } catch (err) {
@@ -2559,7 +2839,7 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                         onClick: ()=>setMostrarCarrito(false)
                     }, void 0, false, {
                         fileName: "[project]/components/CartSidebar.tsx",
-                        lineNumber: 214,
+                        lineNumber: 223,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2598,7 +2878,7 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                 size: 20
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CartSidebar.tsx",
-                                                lineNumber: 231,
+                                                lineNumber: 240,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h3", {
@@ -2611,7 +2891,7 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                 children: "Mi pedido"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CartSidebar.tsx",
-                                                lineNumber: 232,
+                                                lineNumber: 241,
                                                 columnNumber: 15
                                             }, this),
                                             totalItems > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -2629,13 +2909,13 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/CartSidebar.tsx",
-                                                lineNumber: 234,
+                                                lineNumber: 243,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/CartSidebar.tsx",
-                                        lineNumber: 230,
+                                        lineNumber: 239,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -2656,18 +2936,18 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                             size: 16
                                         }, void 0, false, {
                                             fileName: "[project]/components/CartSidebar.tsx",
-                                            lineNumber: 242,
+                                            lineNumber: 251,
                                             columnNumber: 15
                                         }, this)
                                     }, void 0, false, {
                                         fileName: "[project]/components/CartSidebar.tsx",
-                                        lineNumber: 241,
+                                        lineNumber: 250,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/CartSidebar.tsx",
-                                lineNumber: 226,
+                                lineNumber: 235,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2695,7 +2975,7 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                             color: "#cbd5e1"
                                         }, void 0, false, {
                                             fileName: "[project]/components/CartSidebar.tsx",
-                                            lineNumber: 249,
+                                            lineNumber: 258,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2708,17 +2988,20 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                             children: "El carrito está vacío"
                                         }, void 0, false, {
                                             fileName: "[project]/components/CartSidebar.tsx",
-                                            lineNumber: 250,
+                                            lineNumber: 259,
                                             columnNumber: 17
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/CartSidebar.tsx",
-                                    lineNumber: 248,
+                                    lineNumber: 257,
                                     columnNumber: 15
                                 }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Fragment"], {
                                     children: [
-                                        carrito.map((item)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                        carrito.map((item, idx)=>{
+                                            const imagenItem = item.variedad?.imagen_url || item.producto.img;
+                                            const claveId = item.variedad ? `${item.producto.id}-${item.variedad.id}` : `${item.producto.id}`;
+                                            return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                                 style: {
                                                     display: 'flex',
                                                     gap: '14px',
@@ -2730,7 +3013,7 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                 },
                                                 children: [
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("img", {
-                                                        src: item.producto.img,
+                                                        src: imagenItem,
                                                         alt: item.producto.nombre,
                                                         style: {
                                                             width: '70px',
@@ -2742,8 +3025,8 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                         }
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/CartSidebar.tsx",
-                                                        lineNumber: 260,
-                                                        columnNumber: 21
+                                                        lineNumber: 273,
+                                                        columnNumber: 23
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                                         style: {
@@ -2754,23 +3037,48 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                             minWidth: 0
                                                         },
                                                         children: [
-                                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
-                                                                style: {
-                                                                    fontSize: '0.9rem',
-                                                                    fontWeight: 700,
-                                                                    color: '#1e293b',
-                                                                    lineHeight: 1.3,
-                                                                    overflow: 'hidden',
-                                                                    textOverflow: 'ellipsis',
-                                                                    display: '-webkit-box',
-                                                                    WebkitLineClamp: 2,
-                                                                    WebkitBoxOrient: 'vertical'
-                                                                },
-                                                                children: item.producto.nombre
-                                                            }, void 0, false, {
+                                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                                                children: [
+                                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                                        style: {
+                                                                            fontSize: '0.9rem',
+                                                                            fontWeight: 700,
+                                                                            color: '#1e293b',
+                                                                            lineHeight: 1.3,
+                                                                            overflow: 'hidden',
+                                                                            textOverflow: 'ellipsis',
+                                                                            display: '-webkit-box',
+                                                                            WebkitLineClamp: 2,
+                                                                            WebkitBoxOrient: 'vertical'
+                                                                        },
+                                                                        children: item.producto.nombre
+                                                                    }, void 0, false, {
+                                                                        fileName: "[project]/components/CartSidebar.tsx",
+                                                                        lineNumber: 277,
+                                                                        columnNumber: 27
+                                                                    }, this),
+                                                                    item.variedad && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                                        style: {
+                                                                            fontSize: '0.75rem',
+                                                                            color: azulModerno,
+                                                                            fontWeight: '700',
+                                                                            display: 'block',
+                                                                            marginTop: '2px'
+                                                                        },
+                                                                        children: [
+                                                                            "Variedad: ",
+                                                                            item.variedad.nombre
+                                                                        ]
+                                                                    }, void 0, true, {
+                                                                        fileName: "[project]/components/CartSidebar.tsx",
+                                                                        lineNumber: 281,
+                                                                        columnNumber: 29
+                                                                    }, this)
+                                                                ]
+                                                            }, void 0, true, {
                                                                 fileName: "[project]/components/CartSidebar.tsx",
-                                                                lineNumber: 263,
-                                                                columnNumber: 23
+                                                                lineNumber: 276,
+                                                                columnNumber: 25
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                                                 style: {
@@ -2792,8 +3100,8 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                                         ]
                                                                     }, void 0, true, {
                                                                         fileName: "[project]/components/CartSidebar.tsx",
-                                                                        lineNumber: 267,
-                                                                        columnNumber: 25
+                                                                        lineNumber: 288,
+                                                                        columnNumber: 27
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                                                         style: {
@@ -2806,7 +3114,7 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                                         },
                                                                         children: [
                                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
-                                                                                onClick: ()=>modificarCantidad(item.producto.id, -1),
+                                                                                onClick: ()=>modificarCantidad(item.producto.id, -1, item.variedad?.id),
                                                                                 style: {
                                                                                     backgroundColor: 'transparent',
                                                                                     border: 'none',
@@ -2818,13 +3126,13 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                                                     size: 12
                                                                                 }, void 0, false, {
                                                                                     fileName: "[project]/components/CartSidebar.tsx",
-                                                                                    lineNumber: 273,
-                                                                                    columnNumber: 29
+                                                                                    lineNumber: 294,
+                                                                                    columnNumber: 31
                                                                                 }, this)
                                                                             }, void 0, false, {
                                                                                 fileName: "[project]/components/CartSidebar.tsx",
-                                                                                lineNumber: 272,
-                                                                                columnNumber: 27
+                                                                                lineNumber: 293,
+                                                                                columnNumber: 29
                                                                             }, this),
                                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                                                 style: {
@@ -2837,11 +3145,11 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                                                 children: item.cantidad
                                                                             }, void 0, false, {
                                                                                 fileName: "[project]/components/CartSidebar.tsx",
-                                                                                lineNumber: 275,
-                                                                                columnNumber: 27
+                                                                                lineNumber: 296,
+                                                                                columnNumber: 29
                                                                             }, this),
                                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
-                                                                                onClick: ()=>modificarCantidad(item.producto.id, 1),
+                                                                                onClick: ()=>modificarCantidad(item.producto.id, 1, item.variedad?.id),
                                                                                 style: {
                                                                                     backgroundColor: 'transparent',
                                                                                     border: 'none',
@@ -2853,38 +3161,39 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                                                     size: 12
                                                                                 }, void 0, false, {
                                                                                     fileName: "[project]/components/CartSidebar.tsx",
-                                                                                    lineNumber: 277,
-                                                                                    columnNumber: 29
+                                                                                    lineNumber: 298,
+                                                                                    columnNumber: 31
                                                                                 }, this)
                                                                             }, void 0, false, {
                                                                                 fileName: "[project]/components/CartSidebar.tsx",
-                                                                                lineNumber: 276,
-                                                                                columnNumber: 27
+                                                                                lineNumber: 297,
+                                                                                columnNumber: 29
                                                                             }, this)
                                                                         ]
                                                                     }, void 0, true, {
                                                                         fileName: "[project]/components/CartSidebar.tsx",
-                                                                        lineNumber: 271,
-                                                                        columnNumber: 25
+                                                                        lineNumber: 292,
+                                                                        columnNumber: 27
                                                                     }, this)
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/components/CartSidebar.tsx",
-                                                                lineNumber: 266,
-                                                                columnNumber: 23
+                                                                lineNumber: 287,
+                                                                columnNumber: 25
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/CartSidebar.tsx",
-                                                        lineNumber: 262,
-                                                        columnNumber: 21
+                                                        lineNumber: 275,
+                                                        columnNumber: 23
                                                     }, this)
                                                 ]
-                                            }, item.producto.id, true, {
+                                            }, claveId || idx, true, {
                                                 fileName: "[project]/components/CartSidebar.tsx",
-                                                lineNumber: 255,
-                                                columnNumber: 19
-                                            }, this)),
+                                                lineNumber: 268,
+                                                columnNumber: 21
+                                            }, this);
+                                        }),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                             style: {
                                                 marginTop: '10px',
@@ -2911,7 +3220,7 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                             children: "Subtotal"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/CartSidebar.tsx",
-                                                            lineNumber: 287,
+                                                            lineNumber: 309,
                                                             columnNumber: 21
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -2921,13 +3230,13 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/components/CartSidebar.tsx",
-                                                            lineNumber: 288,
+                                                            lineNumber: 310,
                                                             columnNumber: 21
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/components/CartSidebar.tsx",
-                                                    lineNumber: 286,
+                                                    lineNumber: 308,
                                                     columnNumber: 19
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2937,7 +3246,7 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                     }
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/CartSidebar.tsx",
-                                                    lineNumber: 290,
+                                                    lineNumber: 312,
                                                     columnNumber: 19
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2953,7 +3262,7 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                             children: "Total a confirmar"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/CartSidebar.tsx",
-                                                            lineNumber: 292,
+                                                            lineNumber: 314,
                                                             columnNumber: 21
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -2966,26 +3275,26 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/components/CartSidebar.tsx",
-                                                            lineNumber: 293,
+                                                            lineNumber: 315,
                                                             columnNumber: 21
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/components/CartSidebar.tsx",
-                                                    lineNumber: 291,
+                                                    lineNumber: 313,
                                                     columnNumber: 19
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/components/CartSidebar.tsx",
-                                            lineNumber: 285,
+                                            lineNumber: 307,
                                             columnNumber: 17
                                         }, this)
                                     ]
                                 }, void 0, true)
                             }, void 0, false, {
                                 fileName: "[project]/components/CartSidebar.tsx",
-                                lineNumber: 246,
+                                lineNumber: 255,
                                 columnNumber: 11
                             }, this),
                             carrito.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3016,24 +3325,24 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                     children: "Generar Pedido"
                                 }, void 0, false, {
                                     fileName: "[project]/components/CartSidebar.tsx",
-                                    lineNumber: 302,
+                                    lineNumber: 324,
                                     columnNumber: 15
                                 }, this)
                             }, void 0, false, {
                                 fileName: "[project]/components/CartSidebar.tsx",
-                                lineNumber: 301,
+                                lineNumber: 323,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/CartSidebar.tsx",
-                        lineNumber: 219,
+                        lineNumber: 228,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/CartSidebar.tsx",
-                lineNumber: 212,
+                lineNumber: 221,
                 columnNumber: 7
             }, this),
             pasoCheckout && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3084,12 +3393,12 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                 size: 18
                             }, void 0, false, {
                                 fileName: "[project]/components/CartSidebar.tsx",
-                                lineNumber: 332,
+                                lineNumber: 354,
                                 columnNumber: 15
                             }, this)
                         }, void 0, false, {
                             fileName: "[project]/components/CartSidebar.tsx",
-                            lineNumber: 331,
+                            lineNumber: 353,
                             columnNumber: 13
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3108,7 +3417,7 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                     children: "Completar Pedido"
                                 }, void 0, false, {
                                     fileName: "[project]/components/CartSidebar.tsx",
-                                    lineNumber: 336,
+                                    lineNumber: 358,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3119,13 +3428,13 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                     children: "Ingresá tus datos para generar el comprobante y enviarlo."
                                 }, void 0, false, {
                                     fileName: "[project]/components/CartSidebar.tsx",
-                                    lineNumber: 337,
+                                    lineNumber: 359,
                                     columnNumber: 15
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/CartSidebar.tsx",
-                            lineNumber: 335,
+                            lineNumber: 357,
                             columnNumber: 13
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3151,7 +3460,7 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                             children: "1. Tus Datos"
                                         }, void 0, false, {
                                             fileName: "[project]/components/CartSidebar.tsx",
-                                            lineNumber: 342,
+                                            lineNumber: 364,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3169,7 +3478,7 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                     children: "Nombre y Apellido *"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/CartSidebar.tsx",
-                                                    lineNumber: 345,
+                                                    lineNumber: 367,
                                                     columnNumber: 19
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("input", {
@@ -3180,13 +3489,13 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                     placeholder: "Ej: Juan Pérez"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/CartSidebar.tsx",
-                                                    lineNumber: 346,
+                                                    lineNumber: 368,
                                                     columnNumber: 19
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/components/CartSidebar.tsx",
-                                            lineNumber: 344,
+                                            lineNumber: 366,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3204,7 +3513,7 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                     children: "Teléfono (WhatsApp) *"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/CartSidebar.tsx",
-                                                    lineNumber: 350,
+                                                    lineNumber: 372,
                                                     columnNumber: 19
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("input", {
@@ -3215,13 +3524,13 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                     placeholder: "Ej: 261 555 5555"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/CartSidebar.tsx",
-                                                    lineNumber: 351,
+                                                    lineNumber: 373,
                                                     columnNumber: 19
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/components/CartSidebar.tsx",
-                                            lineNumber: 349,
+                                            lineNumber: 371,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h4", {
@@ -3234,7 +3543,7 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                             children: "2. Método de Entrega"
                                         }, void 0, false, {
                                             fileName: "[project]/components/CartSidebar.tsx",
-                                            lineNumber: 354,
+                                            lineNumber: 376,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3252,14 +3561,14 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                             size: 18
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/CartSidebar.tsx",
-                                                            lineNumber: 357,
+                                                            lineNumber: 379,
                                                             columnNumber: 21
                                                         }, this),
                                                         " Retiro en local"
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/components/CartSidebar.tsx",
-                                                    lineNumber: 356,
+                                                    lineNumber: 378,
                                                     columnNumber: 19
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -3270,20 +3579,20 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                             size: 18
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/CartSidebar.tsx",
-                                                            lineNumber: 360,
+                                                            lineNumber: 382,
                                                             columnNumber: 21
                                                         }, this),
                                                         " Envío"
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/components/CartSidebar.tsx",
-                                                    lineNumber: 359,
+                                                    lineNumber: 381,
                                                     columnNumber: 19
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/components/CartSidebar.tsx",
-                                            lineNumber: 355,
+                                            lineNumber: 377,
                                             columnNumber: 17
                                         }, this),
                                         metodoEnvio === 'envio' && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3309,7 +3618,7 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                             children: "Provincia"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/CartSidebar.tsx",
-                                                            lineNumber: 367,
+                                                            lineNumber: 389,
                                                             columnNumber: 23
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("input", {
@@ -3319,13 +3628,13 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                             style: inputStyle
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/CartSidebar.tsx",
-                                                            lineNumber: 368,
+                                                            lineNumber: 390,
                                                             columnNumber: 23
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/components/CartSidebar.tsx",
-                                                    lineNumber: 366,
+                                                    lineNumber: 388,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3340,7 +3649,7 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                             children: "Departamento / Ciudad"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/CartSidebar.tsx",
-                                                            lineNumber: 371,
+                                                            lineNumber: 393,
                                                             columnNumber: 23
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("input", {
@@ -3351,13 +3660,13 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                             placeholder: "Ej: Guaymallén"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/CartSidebar.tsx",
-                                                            lineNumber: 372,
+                                                            lineNumber: 394,
                                                             columnNumber: 23
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/components/CartSidebar.tsx",
-                                                    lineNumber: 370,
+                                                    lineNumber: 392,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3372,7 +3681,7 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                             children: "Dirección exacta"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/CartSidebar.tsx",
-                                                            lineNumber: 375,
+                                                            lineNumber: 397,
                                                             columnNumber: 23
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("input", {
@@ -3383,25 +3692,25 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                             placeholder: "Calle, número, piso..."
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/CartSidebar.tsx",
-                                                            lineNumber: 376,
+                                                            lineNumber: 398,
                                                             columnNumber: 23
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/components/CartSidebar.tsx",
-                                                    lineNumber: 374,
+                                                    lineNumber: 396,
                                                     columnNumber: 21
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/components/CartSidebar.tsx",
-                                            lineNumber: 365,
+                                            lineNumber: 387,
                                             columnNumber: 19
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/CartSidebar.tsx",
-                                    lineNumber: 341,
+                                    lineNumber: 363,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3421,7 +3730,7 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                             children: "Resumen del Pedido"
                                         }, void 0, false, {
                                             fileName: "[project]/components/CartSidebar.tsx",
-                                            lineNumber: 383,
+                                            lineNumber: 405,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3431,7 +3740,9 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                 marginBottom: '20px',
                                                 paddingRight: '10px'
                                             },
-                                            children: carrito.map((item)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                            children: carrito.map((item, i)=>{
+                                                const textoVariedad = item.variedad ? ` (${item.variedad.nombre})` : '';
+                                                return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                                     style: {
                                                         display: 'flex',
                                                         justifyContent: 'space-between',
@@ -3451,12 +3762,13 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                             children: [
                                                                 item.cantidad,
                                                                 "x ",
-                                                                item.producto.nombre
+                                                                item.producto.nombre,
+                                                                textoVariedad
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/components/CartSidebar.tsx",
-                                                            lineNumber: 388,
-                                                            columnNumber: 23
+                                                            lineNumber: 412,
+                                                            columnNumber: 25
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                             style: {
@@ -3469,18 +3781,19 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/components/CartSidebar.tsx",
-                                                            lineNumber: 389,
-                                                            columnNumber: 23
+                                                            lineNumber: 415,
+                                                            columnNumber: 25
                                                         }, this)
                                                     ]
-                                                }, item.producto.id, true, {
+                                                }, i, true, {
                                                     fileName: "[project]/components/CartSidebar.tsx",
-                                                    lineNumber: 387,
-                                                    columnNumber: 21
-                                                }, this))
+                                                    lineNumber: 411,
+                                                    columnNumber: 23
+                                                }, this);
+                                            })
                                         }, void 0, false, {
                                             fileName: "[project]/components/CartSidebar.tsx",
-                                            lineNumber: 385,
+                                            lineNumber: 407,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3499,7 +3812,7 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                     children: "TOTAL:"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/CartSidebar.tsx",
-                                                    lineNumber: 395,
+                                                    lineNumber: 422,
                                                     columnNumber: 19
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3512,13 +3825,13 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/components/CartSidebar.tsx",
-                                                    lineNumber: 396,
+                                                    lineNumber: 423,
                                                     columnNumber: 19
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/components/CartSidebar.tsx",
-                                            lineNumber: 394,
+                                            lineNumber: 421,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3551,14 +3864,14 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                             color: "#ef4444"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/CartSidebar.tsx",
-                                                            lineNumber: 409,
+                                                            lineNumber: 436,
                                                             columnNumber: 21
                                                         }, this),
                                                         " Descargar PDF (Comprobante)"
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/components/CartSidebar.tsx",
-                                                    lineNumber: 400,
+                                                    lineNumber: 427,
                                                     columnNumber: 19
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -3586,7 +3899,7 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                             size: 20
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/CartSidebar.tsx",
-                                                            lineNumber: 424,
+                                                            lineNumber: 451,
                                                             columnNumber: 21
                                                         }, this),
                                                         " ",
@@ -3594,36 +3907,36 @@ function CartSidebar({ carrito, setMostrarCarrito, modificarCantidad, totalCarri
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/components/CartSidebar.tsx",
-                                                    lineNumber: 412,
+                                                    lineNumber: 439,
                                                     columnNumber: 19
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/components/CartSidebar.tsx",
-                                            lineNumber: 399,
+                                            lineNumber: 426,
                                             columnNumber: 17
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/CartSidebar.tsx",
-                                    lineNumber: 382,
+                                    lineNumber: 404,
                                     columnNumber: 15
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/CartSidebar.tsx",
-                            lineNumber: 340,
+                            lineNumber: 362,
                             columnNumber: 13
                         }, this)
                     ]
                 }, void 0, true, {
                     fileName: "[project]/components/CartSidebar.tsx",
-                    lineNumber: 325,
+                    lineNumber: 347,
                     columnNumber: 11
                 }, this)
             }, void 0, false, {
                 fileName: "[project]/components/CartSidebar.tsx",
-                lineNumber: 320,
+                lineNumber: 342,
                 columnNumber: 9
             }, this)
         ]

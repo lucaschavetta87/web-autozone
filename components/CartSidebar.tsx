@@ -7,8 +7,15 @@ import {
 } from 'react-icons/fa';
 import { supabase } from '../lib/supabase'; // 👈 Asegúrate de que la ruta a supabase sea correcta según tu proyecto
 
+interface Variedad {
+  id: string;
+  nombre: string;
+  codigo?: string;
+  imagen_url?: string;
+}
+
 interface Producto {
-  id: number;
+  id: number | string;
   nombre: string;
   precio: number;
   img: string;
@@ -17,12 +24,13 @@ interface Producto {
 interface ItemCarrito {
   producto: Producto;
   cantidad: number;
+  variedad?: Variedad | null;
 }
 
 interface CartSidebarProps {
   carrito: ItemCarrito[];
   setMostrarCarrito: (mostrar: boolean) => void;
-  modificarCantidad: (id: number, delta: number) => void;
+  modificarCantidad: (id: number | string, delta: number, variedadId?: string) => void;
   totalCarrito: number;
   finalizarCompraWhatsApp: () => void;
   azulModerno: string;
@@ -109,7 +117,9 @@ export default function CartSidebar({
       doc.setFont("helvetica", "normal");
       
       carrito.forEach((item) => {
-        const nombreTruncado = item.producto.nombre.length > 50 ? item.producto.nombre.substring(0, 47) + "..." : item.producto.nombre;
+        const detalleNombre = item.variedad ? `${item.producto.nombre} (${item.variedad.nombre})` : item.producto.nombre;
+        const nombreTruncado = detalleNombre.length > 50 ? detalleNombre.substring(0, 47) + "..." : detalleNombre;
+        
         doc.text(`${item.cantidad}x  ${nombreTruncado}`, 20, startY);
         doc.text(`$ ${(item.producto.precio * item.cantidad).toLocaleString('es-AR')}`, 190, startY, { align: 'right' });
         startY += 8;
@@ -150,7 +160,6 @@ export default function CartSidebar({
     try {
       setGuardando(true);
 
-      // 1. Guardar el pedido en la base de datos de Supabase para que aparezca en el sistema de gestión
       const direccionCompleta = metodoEnvio === 'envio' 
         ? `${direccion}, ${departamento}, ${provincia}` 
         : 'Retiro en local';
@@ -187,7 +196,8 @@ export default function CartSidebar({
 
       mensaje += `*Detalle del Pedido:*\n`;
       carrito.forEach(item => {
-        mensaje += `- ${item.cantidad}x ${item.producto.nombre} ($${(item.producto.precio * item.cantidad).toLocaleString('es-AR')})\n`;
+        const textoVariedad = item.variedad ? ` (${item.variedad.nombre})` : '';
+        mensaje += `- ${item.cantidad}x ${item.producto.nombre}${textoVariedad} ($${(item.producto.precio * item.cantidad).toLocaleString('es-AR')})\n`;
       });
       
       mensaje += `\n💰 *Total estimado: $${totalCarrito.toLocaleString('es-AR')}*\n\n`;
@@ -195,7 +205,6 @@ export default function CartSidebar({
 
       window.open(`https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(mensaje)}`, '_blank');
       
-      // Cerrar carrito / modal
       setPasoCheckout(false);
       setMostrarCarrito(false);
 
@@ -251,36 +260,49 @@ export default function CartSidebar({
               </div>
             ) : (
               <>
-                {carrito.map((item) => (
-                  <div key={item.producto.id} style={{
-                    display: 'flex', gap: '14px', backgroundColor: '#ffffff',
-                    padding: '12px', borderRadius: '16px',
-                    border: '1px solid #e5e7eb', boxShadow: '0 4px 10px rgba(0,0,0,0.02)'
-                  }}>
-                    <img src={item.producto.img} alt={item.producto.nombre} style={{ width: '70px', height: '70px', objectFit: 'cover', borderRadius: '12px', flexShrink: 0, border: '1px solid #f1f5f9' }} />
-                    
-                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minWidth: 0 }}>
-                      <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#1e293b', lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
-                        {item.producto.nombre}
-                      </span>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: '8px' }}>
-                        <span style={{ color: azulModerno, fontWeight: 900, fontSize: '1.05rem' }}>
-                          ${(item.producto.precio * item.cantidad).toLocaleString('es-AR')}
-                        </span>
-                        
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', backgroundColor: '#f1f5f9', borderRadius: '10px', padding: '6px 10px' }}>
-                          <button onClick={() => modificarCantidad(item.producto.id, -1)} style={{ backgroundColor: 'transparent', border: 'none', color: '#64748b', cursor: 'pointer', padding: 0 }}>
-                            <FaMinus size={12} />
-                          </button>
-                          <span style={{ fontSize: '0.9rem', minWidth: '20px', textAlign: 'center', color: '#1e293b', fontWeight: 800 }}>{item.cantidad}</span>
-                          <button onClick={() => modificarCantidad(item.producto.id, 1)} style={{ backgroundColor: 'transparent', border: 'none', color: '#64748b', cursor: 'pointer', padding: 0 }}>
-                            <FaPlus size={12} />
-                          </button>
+                {carrito.map((item, idx) => {
+                  const imagenItem = item.variedad?.imagen_url || item.producto.img;
+                  const claveId = item.variedad ? `${item.producto.id}-${item.variedad.id}` : `${item.producto.id}`;
+                  
+                  return (
+                    <div key={claveId || idx} style={{
+                      display: 'flex', gap: '14px', backgroundColor: '#ffffff',
+                      padding: '12px', borderRadius: '16px',
+                      border: '1px solid #e5e7eb', boxShadow: '0 4px 10px rgba(0,0,0,0.02)'
+                    }}>
+                      <img src={imagenItem} alt={item.producto.nombre} style={{ width: '70px', height: '70px', objectFit: 'cover', borderRadius: '12px', flexShrink: 0, border: '1px solid #f1f5f9' }} />
+                      
+                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minWidth: 0 }}>
+                        <div>
+                          <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#1e293b', lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
+                            {item.producto.nombre}
+                          </span>
+                          {item.variedad && (
+                            <span style={{ fontSize: '0.75rem', color: azulModerno, fontWeight: '700', display: 'block', marginTop: '2px' }}>
+                              Variedad: {item.variedad.nombre}
+                            </span>
+                          )}
+                        </div>
+
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: '8px' }}>
+                          <span style={{ color: azulModerno, fontWeight: 900, fontSize: '1.05rem' }}>
+                            ${(item.producto.precio * item.cantidad).toLocaleString('es-AR')}
+                          </span>
+                          
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', backgroundColor: '#f1f5f9', borderRadius: '10px', padding: '6px 10px' }}>
+                            <button onClick={() => modificarCantidad(item.producto.id, -1, item.variedad?.id)} style={{ backgroundColor: 'transparent', border: 'none', color: '#64748b', cursor: 'pointer', padding: 0 }}>
+                              <FaMinus size={12} />
+                            </button>
+                            <span style={{ fontSize: '0.9rem', minWidth: '20px', textAlign: 'center', color: '#1e293b', fontWeight: 800 }}>{item.cantidad}</span>
+                            <button onClick={() => modificarCantidad(item.producto.id, 1, item.variedad?.id)} style={{ backgroundColor: 'transparent', border: 'none', color: '#64748b', cursor: 'pointer', padding: 0 }}>
+                              <FaPlus size={12} />
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
 
                 <div style={{ marginTop: '10px', padding: '20px', borderRadius: '16px', backgroundColor: '#ffffff', border: '1px solid #e5e7eb', boxShadow: '0 4px 10px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', color: '#64748b', fontWeight: 600 }}>
@@ -383,12 +405,17 @@ export default function CartSidebar({
                 <h4 style={{ margin: '0 0 20px', fontSize: '1.1rem', color: '#1e293b', fontWeight: 800 }}>Resumen del Pedido</h4>
                 
                 <div style={{ maxHeight: '200px', overflowY: 'auto', marginBottom: '20px', paddingRight: '10px' }}>
-                  {carrito.map(item => (
-                    <div key={item.producto.id} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', fontSize: '0.9rem', color: '#475569' }}>
-                      <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', paddingRight: '10px' }}>{item.cantidad}x {item.producto.nombre}</span>
-                      <span style={{ fontWeight: 700, color: '#1e293b' }}>${(item.producto.precio * item.cantidad).toLocaleString('es-AR')}</span>
-                    </div>
-                  ))}
+                  {carrito.map((item, i) => {
+                    const textoVariedad = item.variedad ? ` (${item.variedad.nombre})` : '';
+                    return (
+                      <div key={i} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', fontSize: '0.9rem', color: '#475569' }}>
+                        <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', paddingRight: '10px' }}>
+                          {item.cantidad}x {item.producto.nombre}{textoVariedad}
+                        </span>
+                        <span style={{ fontWeight: 700, color: '#1e293b' }}>${(item.producto.precio * item.cantidad).toLocaleString('es-AR')}</span>
+                      </div>
+                    );
+                  })}
                 </div>
                 
                 <div style={{ borderTop: '2px dashed #cbd5e1', paddingTop: '15px', marginBottom: '30px', display: 'flex', justifyContent: 'space-between', fontSize: '1.25rem', fontWeight: 900, color: '#1e293b' }}>

@@ -92,8 +92,7 @@ export default function CatalogoView({
 }: CatalogoViewProps) {
   
   const [productoSeleccionado, setProductoSeleccionado] = useState<Producto | null>(null);
-  const [cantidadModal, setCantidadModal] = useState(1);
-  const [variedadModal, setVariedadModal] = useState<Variedad | null>(null);
+  const [cantidadesVariedades, setCantidadesVariedades] = useState<Record<string, number>>({});
 
   const [subcategoriaActiva, setSubcategoriaActiva] = useState<string>('todos');
   const [ordenFiltro, setOrdenFiltro] = useState<Orden>('carpeta');
@@ -175,8 +174,6 @@ export default function CatalogoView({
   
   const principalesFinal = CATEGORIAS_PRINCIPALES.map(p => principales.find((c: any) => String(c.id).toLowerCase() === p.id) || p);
   
-  // En la web solo se muestran las "otras categorías" que tienen productos (incluye las que
-  // existen en los productos pero no están en la tabla de categorías)
   const otras = useMemo(() => {
     const idsTabla = new Set(categorias.map(c => String(c.id).toLowerCase()));
     const deTabla = categorias.filter((c: any) => !IDS_PRINCIPALES.includes(String(c.id).toLowerCase()));
@@ -190,11 +187,9 @@ export default function CatalogoView({
 
   const subsDe = (catId: string) => {
     const mapa = new Map<string, string>();
-    // Subcategorías creadas en la base de datos
     subcategoriasDB
       .filter(s => String(s.categoria).toLowerCase() === catId)
       .forEach(s => mapa.set(String(s.nombre).trim().toLowerCase(), String(s.nombre).trim()));
-    // Subcategorías detectadas en los productos cargados
     Object.keys(conteosGlobales[catId]?.subs || {}).forEach(k => { 
       if (!mapa.has(k)) mapa.set(k, capitalizar(k)); 
     });
@@ -213,7 +208,6 @@ export default function CatalogoView({
       : productosFiltrados.filter(p => p.categoria?.toLowerCase() === categoriaActiva.toLowerCase());
   }, [productosFiltrados, categoriaActiva]);
 
-  // Tarjetas visuales grandes: solo subcategorías con productos, con foto de un producto como respaldo
   const subcategoriasVisualesConConteo = useMemo(() => {
     if (categoriaActiva === 'todos') return [];
     return subsDe(categoriaActiva)
@@ -238,7 +232,6 @@ export default function CatalogoView({
       if (ordenFiltro === 'menor_precio') return a.precio - b.precio;
       if (ordenFiltro === 'mayor_precio') return b.precio - a.precio;
       if (ordenFiltro === 'novedades') return (Number(b.id) || 0) - (Number(a.id) || 0);
-      // Por defecto: en el orden de las carpetas (marca > subcategoría > nombre). Sin subcategoría al final.
       const catCmp = cmpTexto(a.categoria, b.categoria);
       if (catCmp !== 0) return catCmp;
       const sinA = (a.subcategoria || '').trim() ? 0 : 1;
@@ -248,7 +241,6 @@ export default function CatalogoView({
     });
   }, [productosDeCategoria, subcategoriaActiva, categoriaActiva, ordenFiltro]);
 
-  // Dentro de una marca, en orden "por categoría", se muestran secciones por subcategoría
   const grupos = useMemo(() => {
     if (!(ordenFiltro === 'carpeta' && categoriaActiva !== 'todos' && subcategoriaActiva === 'todos')) return null;
     const etiquetas = new Map(subsDe(categoriaActiva).map(s => [s.key, s.label]));
@@ -268,11 +260,25 @@ export default function CatalogoView({
 
   const abrirModalProducto = (p: Producto) => {
     setProductoSeleccionado(p);
-    setCantidadModal(1);
-    setVariedadModal(p.variedades && p.variedades.length > 0 ? p.variedades[0] : null);
+    const iniciales: Record<string, number> = {};
+    if (p.variedades && p.variedades.length > 0) {
+      p.variedades.forEach(v => {
+        iniciales[v.id] = 1;
+      });
+    } else {
+      iniciales['general'] = 1;
+    }
+    setCantidadesVariedades(iniciales);
   };
 
-  // Agrega al carrito y muestra un aviso breve
+  const cambiarCantidadVariedad = (id: string, delta: number) => {
+    setCantidadesVariedades(prev => {
+      const actual = prev[id] || 1;
+      const nuevo = Math.max(1, Math.min(99, actual + delta));
+      return { ...prev, [id]: nuevo };
+    });
+  };
+
   const agregar = (p: Producto, cantidad: number, variedad?: Variedad | null) => {
     agregarAlCarrito(p, cantidad, variedad ?? null);
     setAviso(`${cantidad} × ${p.nombre}${variedad ? ` (${variedad.nombre})` : ''} agregado al carrito`);
@@ -280,9 +286,6 @@ export default function CatalogoView({
     avisoTimer.current = setTimeout(() => setAviso(''), 2200);
   };
 
-  /* =========================================================
-     FUNCIONES DE UI PARA LA BARRA LATERAL (CARPETAS WEB)
-     ========================================================= */
   const toggleCarpeta = (catId: string, e: React.MouseEvent) => {
     e.stopPropagation();
     setAbiertas(prev => ({ ...prev, [catId]: !prev[catId] }));
@@ -290,13 +293,13 @@ export default function CatalogoView({
 
   const manejarSeleccionCategoria = (catId: string) => {
     setCategoriaActiva(catId);
-    setSubcategoriaActiva('todos'); // Al hacer clic en la categoría padre principal, mostramos 'todos' sus productos
+    setSubcategoriaActiva('todos');
     if (catId !== 'todos') setAbiertas(prev => ({ ...prev, [catId]: true }));
   };
 
   const manejarSeleccionSubcategoria = (catId: string, subId: string) => {
     setCategoriaActiva(catId);
-    setSubcategoriaActiva(subId); // Filtra exactamente por la subcategoría clickeada
+    setSubcategoriaActiva(subId);
   };
 
   const baseFila = (activa: boolean): React.CSSProperties => ({
@@ -309,13 +312,11 @@ export default function CatalogoView({
     transition: 'all 0.2s', marginBottom: '2px'
   });
 
-  // Renderizador de carpetas estilizado (con puntito en lugar de iconos)
   const renderCarpetaSidebar = (cat: any) => {
     const catId = String(cat.id).toLowerCase();
     const info = conteosGlobales[catId] || { total: 0, subs: {}, sin: 0 };
     const estaAbierta = abiertas[catId];
     const esCatActiva = categoriaActiva === catId && subcategoriaActiva === 'todos';
-    // En la web no se muestran carpetas vacías
     const subcarpetas = subsDe(catId).filter(s => s.count > 0);
 
     return (
@@ -326,12 +327,10 @@ export default function CatalogoView({
           onMouseEnter={(e) => { if (!esCatActiva) e.currentTarget.style.backgroundColor = '#f9fafb'; }}
           onMouseLeave={(e) => { if (!esCatActiva) e.currentTarget.style.backgroundColor = 'transparent'; }}
         >
-          {/* Flecha para abrir subcategorías */}
           <span onClick={(e) => toggleCarpeta(catId, e)} style={{ width: '16px', display: 'flex', justifyContent: 'center', color: '#9ca3af', fontSize: '0.7rem', visibility: subcarpetas.length > 0 ? 'visible' : 'hidden' }}>
             {estaAbierta ? '▼' : '▶'}
           </span>
 
-          {/* Puntito minimalista para la categoría */}
           <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: esCatActiva ? azulModerno : '#cbd5e1', flexShrink: 0, transition: 'all 0.2s' }} />
           
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cat.label}</span>
@@ -351,7 +350,6 @@ export default function CatalogoView({
                   onMouseEnter={(e) => { if (!esSubActiva) e.currentTarget.style.color = azulModerno; }}
                   onMouseLeave={(e) => { if (!esSubActiva) e.currentTarget.style.color = '#4b5563'; }}
                 >
-                  {/* Puntito ahuecado para la subcategoría */}
                   <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: esSubActiva ? azulModerno : 'transparent', border: esSubActiva ? 'none' : '1px solid #cbd5e1', flexShrink: 0 }} />
                   
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sub.label}</span>
@@ -437,9 +435,6 @@ export default function CatalogoView({
         .selector-cantidad button:hover { background: #e5e7eb; color: ${azulModerno}; }
         .selector-cantidad span { width: 32px; text-align: center; font-size: 0.95rem; font-weight: 800; color: #1f2937; }
 
-        .chip-variedad { padding: 6px 14px; border-radius: 999px; border: 1px solid #e5e7eb; font-size: 0.8rem; font-weight: 700; cursor: pointer; transition: all 0.2s; color: #4b5563; background: #fff; }
-        .chip-variedad.activa { border-color: ${azulModerno}; background: ${azulModerno}; color: #fff; }
-
         .aviso-carrito { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); background: #111827; color: #fff; padding: 12px 20px; border-radius: 999px; font-size: 0.88rem; font-weight: 600; display: flex; align-items: center; gap: 10px; z-index: 6000; box-shadow: 0 10px 30px rgba(0,0,0,0.25); max-width: 90vw; }
 
         @media (max-width: 860px) {
@@ -505,7 +500,7 @@ export default function CatalogoView({
             <option value="mayor_precio">Mayor Precio</option>
           </select>
 
-          {/* ESTRUCTURA DE CARPETAS WEB (Puntitos Minimalistas) */}
+          {/* ESTRUCTURA DE CARPETAS WEB */}
           <div style={{ marginTop: '10px' }}>
             <div 
               style={{ ...baseFila(categoriaActiva === 'todos'), border: categoriaActiva === 'todos' ? `1px solid ${azulModerno}40` : '1px solid transparent' }} 
@@ -595,72 +590,114 @@ export default function CatalogoView({
         </main>
       </div>
 
-      {/* MODAL DETALLE PRODUCTO CON SELECTOR DE VARIEDADES Y CANTIDAD */}
+      {/* MODAL DETALLE PRODUCTO CON TABLA DE VARIEDADES (MATRIZ ESTILO WOOCOMMERCE) */}
       {productoSeleccionado && (
         <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', backgroundColor: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(5px)', zIndex: 5000, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }}>
           <div style={{ position: 'absolute', inset: 0 }} onClick={() => setProductoSeleccionado(null)}></div>
-          <div style={{ position: 'relative', width: '100%', maxWidth: '440px', backgroundColor: '#fff', borderRadius: '24px', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 50px rgba(0,0,0,0.2)', zIndex: 5001, maxHeight: '95vh', overflowY: 'auto' }}>
+          <div style={{ position: 'relative', width: '100%', maxWidth: '750px', backgroundColor: '#fff', borderRadius: '24px', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 50px rgba(0,0,0,0.2)', zIndex: 5001, maxHeight: '95vh', overflowY: 'auto' }}>
+            
             <button onClick={() => setProductoSeleccionado(null)} aria-label="Cerrar" style={{ position: 'absolute', top: '15px', right: '15px', backgroundColor: 'rgba(0,0,0,0.5)', color: '#fff', width: '36px', height: '36px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', border: 'none', zIndex: 10 }}>
               <FaTimes size={16} />
             </button>
-            <div style={{ width: '100%', height: '280px', backgroundColor: '#f9fafb', flexShrink: 0 }}>
-              <img 
-                src={variedadModal?.imagen_url || productoSeleccionado.img} 
-                alt={productoSeleccionado.nombre} 
-                style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '20px' }} 
-              />
-            </div>
-            <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
-              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: azulModerno, fontWeight: '800', letterSpacing: '1px' }}>
-                {capitalizar((productoSeleccionado.categoria || '').replace(/_/g, ' '))} {productoSeleccionado.subcategoria && productoSeleccionado.subcategoria !== SIN_SUB ? `» ${capitalizar(productoSeleccionado.subcategoria)}` : ''}
-              </span>
-              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: '800', color: '#1f2937', lineHeight: '1.4' }}>
-                {productoSeleccionado.nombre}
-              </h3>
-
-              {productoSeleccionado.variedades && productoSeleccionado.variedades.length > 0 && (
-                <div>
-                  <span style={{ fontSize: '0.8rem', fontWeight: '700', color: '#6b7280', display: 'block', marginBottom: '8px' }}>ELEGÍ UNA VARIEDAD:</span>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    {productoSeleccionado.variedades.map(v => (
-                      <button 
-                        key={v.id} 
-                        className={`chip-variedad ${variedadModal?.id === v.id ? 'activa' : ''}`}
-                        onClick={() => setVariedadModal(v)}
-                      >
-                        {v.nombre}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '10px', flexWrap: 'wrap', gap: '10px' }}>
-                <span style={{ fontSize: '1.8rem', fontWeight: '900', color: '#1f2937' }}>
-                  ${(productoSeleccionado.precio * cantidadModal).toLocaleString('es-AR')}
-                </span>
-                
-                <div style={{ display: 'flex', gap: '10px' }}>
-                  <div className="selector-cantidad">
-                    <button onClick={() => setCantidadModal(c => Math.max(1, c - 1))} aria-label="Quitar uno">-</button>
-                    <span>{cantidadModal}</span>
-                    <button onClick={() => setCantidadModal(c => Math.min(99, c + 1))} aria-label="Agregar uno">+</button>
-                  </div>
-                  <button 
-                    onClick={() => { 
-                      agregar(productoSeleccionado, cantidadModal, variedadModal); 
-                      setProductoSeleccionado(null); 
-                    }} 
-                    style={{ padding: '0 20px', borderRadius: '12px', height: '42px', border: 'none', backgroundColor: azulModerno, color: '#fff', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px' }}
-                  >
-                    <FaShoppingCart size={16} /> AGREGAR
-                  </button>
-                </div>
+            
+            {/* Cabecera del producto principal */}
+            <div style={{ display: 'flex', gap: '20px', padding: '24px', borderBottom: '1px solid #f3f4f6', alignItems: 'center', flexWrap: 'wrap' }}>
+              <div style={{ width: '90px', height: '90px', backgroundColor: '#f9fafb', borderRadius: '12px', overflow: 'hidden', flexShrink: 0, border: '1px solid #e5e7eb' }}>
+                <img src={productoSeleccionado.img} alt={productoSeleccionado.nombre} style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '5px' }} />
               </div>
-              {cantidadModal > 1 && (
-                <span style={{ fontSize: '0.8rem', color: '#6b7280', marginTop: '-8px' }}>
-                  {cantidadModal} × ${productoSeleccionado.precio.toLocaleString('es-AR')}
+              <div style={{ flex: 1, minWidth: '200px' }}>
+                <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: azulModerno, fontWeight: '800', letterSpacing: '1px' }}>
+                  {capitalizar((productoSeleccionado.categoria || '').replace(/_/g, ' '))} {productoSeleccionado.subcategoria && productoSeleccionado.subcategoria !== SIN_SUB ? `» ${capitalizar(productoSeleccionado.subcategoria)}` : ''}
                 </span>
+                <h3 style={{ margin: '4px 0 6px 0', fontSize: '1.25rem', fontWeight: '800', color: '#1f2937', lineHeight: '1.3' }}>
+                  {productoSeleccionado.nombre}
+                </h3>
+                <span style={{ fontSize: '1.15rem', fontWeight: '900', color: '#111827' }}>
+                  ${productoSeleccionado.precio.toLocaleString('es-AR')}
+                </span>
+              </div>
+            </div>
+
+            {/* Opciones disponibles / Tabla de variaciones */}
+            <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
+              <h4 style={{ margin: 0, fontSize: '1.1rem', fontWeight: '800', color: '#1f2937' }}>Opciones disponibles</h4>
+              
+              {productoSeleccionado.variedades && productoSeleccionado.variedades.length > 0 ? (
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem', minWidth: '500px' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '2px solid #e5e7eb', textAlign: 'left', color: '#6b7280', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                        <th style={{ padding: '10px 12px' }}>Miniatura</th>
+                        <th style={{ padding: '10px 12px' }}>Variaciones</th>
+                        <th style={{ padding: '10px 12px' }}>Precio</th>
+                        <th style={{ padding: '10px 12px', textAlign: 'center' }}>Cantidad</th>
+                        <th style={{ padding: '10px 12px', textAlign: 'right' }}>Acción</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {productoSeleccionado.variedades.map(v => {
+                        const foto = v.imagen_url || productoSeleccionado.img;
+                        const cant = cantidadesVariedades[v.id] || 1;
+                        return (
+                          <tr key={v.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
+                            <td style={{ padding: '12px' }}>
+                              <div style={{ width: '45px', height: '45px', borderRadius: '8px', overflow: 'hidden', background: '#f9fafb', border: '1px solid #e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                <img src={foto} alt={v.nombre} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                              </div>
+                            </td>
+                            <td style={{ padding: '12px', fontWeight: '700', color: '#1f2937' }}>
+                              {v.nombre}
+                              {v.codigo && <div style={{ fontSize: '0.7rem', color: '#9ca3af', fontFamily: 'monospace' }}>{v.codigo}</div>}
+                            </td>
+                            <td style={{ padding: '12px', fontWeight: '800', color: '#1f2937' }}>
+                              ${productoSeleccionado.precio.toLocaleString('es-AR')}
+                            </td>
+                            <td style={{ padding: '12px', textAlign: 'center' }}>
+                              <div className="selector-cantidad" style={{ height: '36px', display: 'inline-flex', margin: '0 auto' }}>
+                                <button onClick={() => cambiarCantidadVariedad(v.id, -1)} aria-label="Quitar uno">-</button>
+                                <span>{cant}</span>
+                                <button onClick={() => cambiarCantidadVariedad(v.id, 1)} aria-label="Agregar uno">+</button>
+                              </div>
+                            </td>
+                            <td style={{ padding: '12px', textAlign: 'right' }}>
+                              <button 
+                                onClick={() => {
+                                  agregar(productoSeleccionado, cant, v);
+                                  setProductoSeleccionado(null);
+                                }}
+                                style={{ padding: '9px 16px', borderRadius: '10px', border: 'none', backgroundColor: '#3f352f', color: '#fff', fontWeight: '800', cursor: 'pointer', fontSize: '0.78rem', whiteSpace: 'nowrap', boxShadow: '0 2px 8px rgba(0,0,0,0.1)' }}
+                              >
+                                AÑADIR AL CARRITO
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '15px 0' }}>
+                  <span style={{ fontSize: '1.4rem', fontWeight: '900', color: '#1f2937' }}>
+                    ${productoSeleccionado.precio.toLocaleString('es-AR')}
+                  </span>
+                  <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                    <div className="selector-cantidad">
+                      <button onClick={() => cambiarCantidadVariedad('general', -1)} aria-label="Quitar uno">-</button>
+                      <span>{cantidadesVariedades['general'] || 1}</span>
+                      <button onClick={() => cambiarCantidadVariedad('general', 1)} aria-label="Agregar uno">+</button>
+                    </div>
+                    <button 
+                      onClick={() => { 
+                        agregar(productoSeleccionado, cantidadesVariedades['general'] || 1, null); 
+                        setProductoSeleccionado(null); 
+                      }} 
+                      style={{ padding: '0 20px', borderRadius: '12px', height: '42px', border: 'none', backgroundColor: azulModerno, color: '#fff', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
+                      <FaShoppingCart size={16} /> AÑADIR AL CARRITO
+                    </button>
+                  </div>
+                </div>
               )}
 
             </div>
@@ -721,7 +758,7 @@ function TarjetaProducto({ p, azulModerno, abrirModalProducto, agregar }: any) {
                 {p.variedades.length} variedades disponibles
               </span>
               <button className="btn-variedad" onClick={() => abrirModalProducto(p)}>
-                ELEGIR VARIEDAD
+                OPCIONES DISPONIBLES
               </button>
             </>
           ) : (
