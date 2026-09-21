@@ -80,6 +80,7 @@ const CATEGORIAS_DEFAULT = [
 ];
 
 const SIN_SUB = '__sin__';
+const PRODUCTOS_POR_PAGINA = 40; // 👈 Límite fijo de 40 productos por página
 
 const capitalizar = (t: string) => t.replace(/\S+/g, (w) => w.charAt(0).toUpperCase() + w.slice(1));
 const cmpTexto = (a: any, b: any) => String(a || '').localeCompare(String(b || ''), 'es', { numeric: true, sensitivity: 'base' });
@@ -176,6 +177,11 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
       }));
   }, [conteosGlobales, categoriaActiva, subcategoriasDB, productosDeCategoria]);
 
+  // Cada vez que cambien los filtros, reiniciamos a la página 1
+  useEffect(() => {
+    setPaginaActual(1);
+  }, [categoriaActiva, subcategoriaActiva, busquedaTermino, ordenFiltro, setPaginaActual]);
+
   const productosFinales = useMemo(() => {
     let filtrados = subcategoriaActiva === 'todos' ? productosDeCategoria : productosDeCategoria.filter(p => {
           const sub = p.subcategoria?.trim().toLowerCase();
@@ -197,11 +203,20 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
     });
   }, [productosDeCategoria, subcategoriaActiva, categoriaActiva, ordenFiltro]);
 
+  // 👈 Cálculo total de páginas basado en el límite de 40 productos
+  const paginasTotalesCalculadas = Math.ceil(productosFinales.length / PRODUCTOS_POR_PAGINA) || 1;
+
+  // 👈 Selección de la porción exacta de productos para la página actual
+  const productosPaginadosLocal = useMemo(() => {
+    const inicio = (paginaActual - 1) * PRODUCTOS_POR_PAGINA;
+    return productosFinales.slice(inicio, inicio + PRODUCTOS_POR_PAGINA);
+  }, [productosFinales, paginaActual]);
+
   const grupos = useMemo(() => {
     if (!(ordenFiltro === 'carpeta' && categoriaActiva !== 'todos' && subcategoriaActiva === 'todos')) return null;
     const etiquetas = new Map(subsDe(categoriaActiva).map(s => [s.key, s.label]));
     const m = new Map<string, Producto[]>();
-    productosFinales.forEach(p => {
+    productosPaginadosLocal.forEach(p => {
       const k = (p.subcategoria || '').trim().toLowerCase() || SIN_SUB;
       if (!m.has(k)) m.set(k, []);
       m.get(k)!.push(p);
@@ -212,7 +227,7 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
       titulo: k === SIN_SUB ? 'Otros productos' : (etiquetas.get(k) || capitalizar(k)),
       items
     }));
-  }, [productosFinales, ordenFiltro, categoriaActiva, subcategoriaActiva, subcategoriasDB]);
+  }, [productosPaginadosLocal, ordenFiltro, categoriaActiva, subcategoriaActiva, subcategoriasDB]);
 
   const abrirModalProducto = (p: Producto) => {
     setProductoSeleccionado(p);
@@ -356,6 +371,13 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
         .selector-cantidad button:hover { background: #e5e7eb; color: ${azulModerno}; }
         .selector-cantidad span { width: 32px; text-align: center; font-size: 0.95rem; font-weight: 800; color: #1f2937; }
 
+        /* Estilos del Paginador Estilizado */
+        .contenedor-paginador { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 50px; flex-wrap: wrap; }
+        .btn-paginador { padding: 10px 16px; border-radius: 12px; border: 1px solid #e5e7eb; background: #fff; color: #374151; font-weight: 700; font-size: 0.9rem; cursor: pointer; transition: all 0.2s ease; }
+        .btn-paginador:hover:not(:disabled) { border-color: ${azulModerno}; color: ${azulModerno}; background: #f9fafb; }
+        .btn-paginador.activo { background-color: ${azulModerno}; color: #fff; border-color: ${azulModerno}; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .btn-paginador:disabled { opacity: 0.4; cursor: not-allowed; }
+
         .aviso-carrito { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); background: #111827; color: #fff; padding: 12px 20px; border-radius: 999px; font-size: 0.88rem; font-weight: 600; display: flex; align-items: center; gap: 10px; z-index: 6000; box-shadow: 0 10px 30px rgba(0,0,0,0.25); max-width: 90vw; }
 
         @media (max-width: 860px) {
@@ -443,7 +465,9 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
           )}
 
           {productosFinales.length > 0 && (
-            <div style={{ marginBottom: '16px', fontSize: '0.85rem', color: '#6b7280' }}>Mostrando {productosFinales.length} {productosFinales.length === 1 ? 'resultado' : 'resultados'}</div>
+            <div style={{ marginBottom: '16px', fontSize: '0.85rem', color: '#6b7280' }}>
+              Mostrando del {(paginaActual - 1) * PRODUCTOS_POR_PAGINA + 1} al {Math.min(paginaActual * PRODUCTOS_POR_PAGINA, productosFinales.length)} de {productosFinales.length} resultados (40 por página)
+            </div>
           )}
 
           {productosFinales.length === 0 ? (
@@ -459,13 +483,59 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
             ))
           ) : (
             <div className="grid-productos">
-              {productosFinales.map((p) => <TarjetaProducto key={p.id} p={p} azulModerno={azulModerno} abrirModalProducto={abrirModalProducto} agregar={agregar} />)}
+              {productosPaginadosLocal.map((p) => <TarjetaProducto key={p.id} p={p} azulModerno={azulModerno} abrirModalProducto={abrirModalProducto} agregar={agregar} />)}
+            </div>
+          )}
+
+          {/* 👈 PAGINADOR ESTILIZADO */}
+          {paginasTotalesCalculadas > 1 && (
+            <div className="contenedor-paginador">
+              <button 
+                className="btn-paginador" 
+                onClick={() => { setPaginaActual(Math.max(1, paginaActual - 1)); window.scrollTo({ top: 200, behavior: 'smooth' }); }}
+                disabled={paginaActual === 1}
+              >
+                Anterior
+              </button>
+
+              {Array.from({ length: paginasTotalesCalculadas }, (_, i) => i + 1).map(num => {
+                // Mostrar siempre la primera, la última, y las cercanas a la actual para mantenerlo ordenado si hay muchas páginas
+                if (
+                  num === 1 || 
+                  num === paginasTotalesCalculadas || 
+                  (num >= paginaActual - 1 && num <= paginaActual + 1)
+                ) {
+                  return (
+                    <button
+                      key={num}
+                      className={`btn-paginador ${paginaActual === num ? 'activo' : ''}`}
+                      onClick={() => { setPaginaActual(num); window.scrollTo({ top: 200, behavior: 'smooth' }); }}
+                    >
+                      {num}
+                    </button>
+                  );
+                } else if (
+                  num === paginaActual - 2 || 
+                  num === paginaActual + 2
+                ) {
+                  return <span key={num} style={{ color: '#9ca3af', padding: '0 4px' }}>…</span>;
+                }
+                return null;
+              })}
+
+              <button 
+                className="btn-paginador" 
+                onClick={() => { setPaginaActual(Math.min(paginasTotalesCalculadas, paginaActual + 1)); window.scrollTo({ top: 200, behavior: 'smooth' }); }}
+                disabled={paginaActual === paginasTotalesCalculadas}
+              >
+                Siguiente
+              </button>
             </div>
           )}
         </main>
       </div>
 
-      {/* 5. MODAL CON LÓGICA DE AGOTADO */}
+      {/* MODAL CON LÓGICA DE AGOTADO */}
       {productoSeleccionado && (
         <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', backgroundColor: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(5px)', zIndex: 5000, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }}>
           <div style={{ position: 'absolute', inset: 0 }} onClick={() => setProductoSeleccionado(null)}></div>
@@ -564,7 +634,7 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
   );
 }
 
-// 6. TARJETA INDIVIDUAL: DESHABILITA COMPRA SI NO HAY STOCK
+// TARJETA INDIVIDUAL: DESHABILITA COMPRA SI NO HAY STOCK
 function TarjetaProducto({ p, azulModerno, abrirModalProducto, agregar }: any) {
   const [cantidad, setCantidad] = useState(1);
   const tieneVariedades = Array.isArray(p.variedades) && p.variedades.length > 0;

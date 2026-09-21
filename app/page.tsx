@@ -9,6 +9,8 @@ import { FaCheckCircle, FaMapMarkerAlt, FaPhoneAlt, FaClock, FaTruck, FaShieldAl
 import Navbar from '../components/Navbar';
 import CatalogoView from '../components/CatalogoView';
 import CartSidebar from '../components/CartSidebar';
+import NosotrosView from '../components/NosotrosVIew';
+import ContactoView from '../components/ContactoView';
 
 // 1. NUEVAS INTERFACES (Compatibles con CatalogoView)
 interface Variedad {
@@ -289,7 +291,7 @@ export default function DistribuidoraIndiaMendoza() {
             </div>
           )}
 
-          {vista === 'inicio' ? (
+          {vista === 'inicio' && (
             <div>
               {/* 🌟 NUEVA SECCIÓN HERO CON SLIDER DE FONDO 🌟 */}
               <section style={{ 
@@ -440,7 +442,9 @@ export default function DistribuidoraIndiaMendoza() {
                 </div>
               </section>
             </div>
-          ) : (
+          )}
+
+          {vista === 'catalogo' && (
             <CatalogoView 
               cantidadTotal={cantidadTotal} 
               setMostrarCarrito={setMostrarCarrito} 
@@ -456,6 +460,14 @@ export default function DistribuidoraIndiaMendoza() {
               agregarAlCarrito={agregarAlCarrito} 
               azulModerno={colorPrincipal} 
             />
+          )}
+
+          {vista === 'nosotros' && (
+            <NosotrosView azulModerno={colorPrincipal} />
+          )}
+
+          {vista === 'contacto' && (
+            <ContactoView azulModerno={colorPrincipal} />
           )}
 
           <section style={{ padding: '40px 5%', maxWidth: '1200px', margin: '0 auto', marginBottom: '60px' }}>
