@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import {
   FaShoppingCart, FaTimes, FaMinus, FaPlus,
   FaWhatsapp, FaStore, FaMotorcycle,
-  FaBoxOpen, FaFilePdf, FaUserTie
+  FaBoxOpen, FaFilePdf, FaUserTie, FaTrashAlt
 } from 'react-icons/fa';
 import { supabase } from '../lib/supabase';
 
@@ -38,8 +38,8 @@ interface CartSidebarProps {
   setMetodoEnvio: (metodo: string) => void;
   direccion: string;
   setDireccion: (dir: string) => void;
-  /** Lista opcional de vendedores disponibles para sugerir al cliente */
   vendedoresDisponibles?: string[];
+  vaciarCarrito: () => void; // 👈 NUEVA PROP INTERFAZ
 }
 
 const WHATSAPP_NUMERO = '5492616408145';
@@ -48,7 +48,8 @@ export default function CartSidebar({
   carrito, setMostrarCarrito, modificarCantidad, totalCarrito,
   azulModerno, metodoEnvio, setMetodoEnvio,
   direccion, setDireccion,
-  vendedoresDisponibles = []
+  vendedoresDisponibles = [],
+  vaciarCarrito // 👈 RECIBIMOS LA FUNCIÓN
 }: CartSidebarProps) {
 
   const [pasoCheckout, setPasoCheckout] = useState(false);
@@ -56,7 +57,7 @@ export default function CartSidebar({
   const [telefonoCliente, setTelefonoCliente] = useState('');
   const [provincia, setProvincia] = useState('Mendoza');
   const [departamento, setDepartamento] = useState('');
-  const [vendedorAsignado, setVendedorAsignado] = useState(''); // 👈 NUEVO ESTADO PARA EL VENDEDOR OPCIONAL
+  const [vendedorAsignado, setVendedorAsignado] = useState('');
   const [guardando, setGuardando] = useState(false);
 
   const inputStyle: React.CSSProperties = {
@@ -154,7 +155,6 @@ export default function CartSidebar({
     }
   };
 
-  // 🔥 ENVÍO Y REGISTRO EN SUPABASE + WHATSAPP (INCLUYENDO VENDEDOR)
   const enviarPedidoWhatsApp = async () => {
     if (!nombreCliente.trim() || !telefonoCliente.trim()) {
       alert("Por favor, ingresá tu Nombre y Teléfono.");
@@ -174,7 +174,6 @@ export default function CartSidebar({
 
       const vendedorFinal = vendedorAsignado.trim() || null;
 
-      // 1. Guardar en Supabase incluyendo la columna vendedor y dentro de los productos por compatibilidad
       const productosConVendedor = carrito.map(it => ({ ...it, vendedor: vendedorFinal }));
 
       const { error: errorSupabase } = await supabase
@@ -187,12 +186,11 @@ export default function CartSidebar({
           productos: productosConVendedor,
           total: totalCarrito,
           estado: 'pendiente',
-          vendedor: vendedorFinal // 👈 Se guarda en la columna vendedor si existe en tu tabla
+          vendedor: vendedorFinal
         }]);
 
       if (errorSupabase) {
         console.error("Error al guardar en Supabase:", errorSupabase.message);
-        // Intentamos insertar sin la columna vendedor directa por si acaso no fue creada aún en la base de datos
         await supabase.from('pedidos_web').insert([{
           nombre: nombreCliente.trim(),
           telefono: telefonoCliente.trim(),
@@ -204,7 +202,6 @@ export default function CartSidebar({
         }]);
       }
 
-      // 2. Armar el mensaje para WhatsApp
       let mensaje = `✨ *NUEVO PEDIDO - DISTRIBUIDORA INDIA* ✨\n\n`;
       mensaje += `*Datos del Cliente:*\n`;
       mensaje += `👤 Nombre: ${nombreCliente}\n`;
@@ -274,9 +271,31 @@ export default function CartSidebar({
                 }}>{totalItems} ítems</span>
               )}
             </div>
-            <button onClick={() => setMostrarCarrito(false)} style={{ backgroundColor: '#f1f5f9', border: 'none', borderRadius: '50%', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', cursor: 'pointer' }}>
-              <FaTimes size={16} />
-            </button>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              {/* 🧹 BOTÓN DE VACIAR CARRITO */}
+              {carrito.length > 0 && (
+                <button 
+                  onClick={() => {
+                    if (confirm("¿Estás seguro de vaciar todo el carrito?")) {
+                      vaciarCarrito();
+                    }
+                  }} 
+                  title="Vaciar carrito"
+                  style={{ 
+                    backgroundColor: '#fef2f2', border: '1px solid #fecaca', borderRadius: '50%', 
+                    width: '36px', height: '36px', display: 'flex', alignItems: 'center', 
+                    justifyContent: 'center', color: '#ef4444', cursor: 'pointer', transition: 'background 0.2s' 
+                  }}
+                >
+                  <FaTrashAlt size={14} />
+                </button>
+              )}
+
+              <button onClick={() => setMostrarCarrito(false)} style={{ backgroundColor: '#f1f5f9', border: 'none', borderRadius: '50%', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', cursor: 'pointer' }}>
+                <FaTimes size={16} />
+              </button>
+            </div>
           </div>
 
           <div style={{ flex: 1, overflowY: 'auto', padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px', backgroundColor: '#f8fafc' }}>
@@ -400,7 +419,6 @@ export default function CartSidebar({
                   <input type="tel" value={telefonoCliente} onChange={e => setTelefonoCliente(e.target.value)} style={inputStyle} placeholder="Ej: 261 555 5555" />
                 </div>
 
-                {/* 👈 NUEVO CAMPO OPCIONAL: VENDEDOR ASIGNADO */}
                 <div style={{ marginBottom: '25px' }}>
                   <label style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <FaUserTie size={14} color={azulModerno} /> Vendedor asignado (Opcional)

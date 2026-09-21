@@ -511,6 +511,7 @@ export default function DistribuidoraIndiaMendoza() {
           setMetodoEnvio={setMetodoEnvio}
           direccion={direccion}
           setDireccion={setDireccion}
+          vaciarCarrito={() => setCarrito([])}
         />
       )}
 

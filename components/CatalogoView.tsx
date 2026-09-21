@@ -19,7 +19,7 @@ interface Producto {
   subcategoria?: string;
   ventas?: number;
   variedades?: Variedad[];
-  sin_stock?: boolean; // Propiedad agregada
+  sin_stock?: boolean;
 }
 
 type Orden = 'carpeta' | 'novedades' | 'mas_vendidos' | 'menor_precio' | 'mayor_precio';
@@ -80,7 +80,7 @@ const CATEGORIAS_DEFAULT = [
 ];
 
 const SIN_SUB = '__sin__';
-const PRODUCTOS_POR_PAGINA = 40; // 👈 Límite fijo de 40 productos por página
+const PRODUCTOS_POR_PAGINA = 40;
 
 const capitalizar = (t: string) => t.replace(/\S+/g, (w) => w.charAt(0).toUpperCase() + w.slice(1));
 const cmpTexto = (a: any, b: any) => String(a || '').localeCompare(String(b || ''), 'es', { numeric: true, sensitivity: 'base' });
@@ -177,7 +177,6 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
       }));
   }, [conteosGlobales, categoriaActiva, subcategoriasDB, productosDeCategoria]);
 
-  // Cada vez que cambien los filtros, reiniciamos a la página 1
   useEffect(() => {
     setPaginaActual(1);
   }, [categoriaActiva, subcategoriaActiva, busquedaTermino, ordenFiltro, setPaginaActual]);
@@ -203,10 +202,8 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
     });
   }, [productosDeCategoria, subcategoriaActiva, categoriaActiva, ordenFiltro]);
 
-  // 👈 Cálculo total de páginas basado en el límite de 40 productos
   const paginasTotalesCalculadas = Math.ceil(productosFinales.length / PRODUCTOS_POR_PAGINA) || 1;
 
-  // 👈 Selección de la porción exacta de productos para la página actual
   const productosPaginadosLocal = useMemo(() => {
     const inicio = (paginaActual - 1) * PRODUCTOS_POR_PAGINA;
     return productosFinales.slice(inicio, inicio + PRODUCTOS_POR_PAGINA);
@@ -371,7 +368,6 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
         .selector-cantidad button:hover { background: #e5e7eb; color: ${azulModerno}; }
         .selector-cantidad span { width: 32px; text-align: center; font-size: 0.95rem; font-weight: 800; color: #1f2937; }
 
-        /* Estilos del Paginador Estilizado */
         .contenedor-paginador { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 50px; flex-wrap: wrap; }
         .btn-paginador { padding: 10px 16px; border-radius: 12px; border: 1px solid #e5e7eb; background: #fff; color: #374151; font-weight: 700; font-size: 0.9rem; cursor: pointer; transition: all 0.2s ease; }
         .btn-paginador:hover:not(:disabled) { border-color: ${azulModerno}; color: ${azulModerno}; background: #f9fafb; }
@@ -487,7 +483,6 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
             </div>
           )}
 
-          {/* 👈 PAGINADOR ESTILIZADO */}
           {paginasTotalesCalculadas > 1 && (
             <div className="contenedor-paginador">
               <button 
@@ -499,7 +494,6 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
               </button>
 
               {Array.from({ length: paginasTotalesCalculadas }, (_, i) => i + 1).map(num => {
-                // Mostrar siempre la primera, la última, y las cercanas a la actual para mantenerlo ordenado si hay muchas páginas
                 if (
                   num === 1 || 
                   num === paginasTotalesCalculadas || 
@@ -535,7 +529,7 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
         </main>
       </div>
 
-      {/* MODAL CON LÓGICA DE AGOTADO */}
+      {/* MODAL MANTENIDO ABIERTO AL AÑADIR VARIEDADES */}
       {productoSeleccionado && (
         <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', backgroundColor: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(5px)', zIndex: 5000, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }}>
           <div style={{ position: 'absolute', inset: 0 }} onClick={() => setProductoSeleccionado(null)}></div>
@@ -590,7 +584,8 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
                               {productoSeleccionado.sin_stock ? (
                                 <span style={{ color: '#ef4444', fontWeight: 800, fontSize: '0.8rem' }}>AGOTADO</span>
                               ) : (
-                                <button onClick={() => { agregar(productoSeleccionado, cant, v); setProductoSeleccionado(null); }} style={{ padding: '9px 16px', borderRadius: '10px', border: 'none', backgroundColor: '#3f352f', color: '#fff', fontWeight: '800', cursor: 'pointer', fontSize: '0.78rem', whiteSpace: 'nowrap', boxShadow: '0 2px 8px rgba(0,0,0,0.1)' }}>AÑADIR AL CARRITO</button>
+                                /* 👈 Se removió setProductoSeleccionado(null) para que el modal no se cierre */
+                                <button onClick={() => agregar(productoSeleccionado, cant, v)} style={{ padding: '9px 16px', borderRadius: '10px', border: 'none', backgroundColor: '#3f352f', color: '#fff', fontWeight: '800', cursor: 'pointer', fontSize: '0.78rem', whiteSpace: 'nowrap', boxShadow: '0 2px 8px rgba(0,0,0,0.1)' }}>AÑADIR AL CARRITO</button>
                               )}
                             </td>
                           </tr>
@@ -611,7 +606,8 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
                     {productoSeleccionado.sin_stock ? (
                       <div style={{ padding: '0 20px', borderRadius: '12px', height: '42px', backgroundColor: '#f3f4f6', color: '#9ca3af', fontWeight: 'bold', display: 'flex', alignItems: 'center', fontSize: '0.9rem' }}>AGOTADO</div>
                     ) : (
-                      <button onClick={() => { agregar(productoSeleccionado, cantidadesVariedades['general'] || 1, null); setProductoSeleccionado(null); }} style={{ padding: '0 20px', borderRadius: '12px', height: '42px', border: 'none', backgroundColor: azulModerno, color: '#fff', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px' }}><FaShoppingCart size={16} /> AÑADIR AL CARRITO</button>
+                      /* 👈 Se removió setProductoSeleccionado(null) aquí también */
+                      <button onClick={() => agregar(productoSeleccionado, cantidadesVariedades['general'] || 1, null)} style={{ padding: '0 20px', borderRadius: '12px', height: '42px', border: 'none', backgroundColor: azulModerno, color: '#fff', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px' }}><FaShoppingCart size={16} /> AÑADIR AL CARRITO</button>
                     )}
                   </div>
                 </div>
@@ -634,7 +630,6 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
   );
 }
 
-// TARJETA INDIVIDUAL: DESHABILITA COMPRA SI NO HAY STOCK
 function TarjetaProducto({ p, azulModerno, abrirModalProducto, agregar }: any) {
   const [cantidad, setCantidad] = useState(1);
   const tieneVariedades = Array.isArray(p.variedades) && p.variedades.length > 0;
