@@ -1,6 +1,10 @@
 "use client";
 import React from 'react';
 import { FaShoppingCart } from 'react-icons/fa';
+import { Cinzel } from 'next/font/google';
+
+const cinzel = Cinzel({ subsets: ['latin'], weight: ['600', '700'], display: 'swap' });
+
 
 interface NavbarProps {
   vista: string;
@@ -114,7 +118,17 @@ export default function Navbar({ vista, setVista, cantidadTotal, setMostrarCarri
               objectFit: 'contain'
             }} 
           />
-          <span>DISTRIBUIDORA INDIA</span>
+          <span
+  style={{
+    fontFamily: cinzel.style.fontFamily,
+    fontWeight: 700,
+    fontSize: '1.25rem',
+    letterSpacing: '0.14em',
+    textTransform: 'uppercase',
+  }}
+>
+  DISTRIBUIDORA INDIA
+</span>
         </div>
 
         {/* BOTONES DE NAVEGACIÓN PRINCIPAL */}

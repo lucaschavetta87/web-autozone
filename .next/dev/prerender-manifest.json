@@ -4,8 +4,8 @@
   "dynamicRoutes": {},
   "notFoundRoutes": [],
   "preview": {
-    "previewModeId": "3cf8c5bced688bdc3f0d33bc10d9f21a",
-    "previewModeSigningKey": "fc8e699b03bfba6f0c9dbc9850ae914e6be8d32532a879da1abd76ccc6fdbef3",
-    "previewModeEncryptionKey": "12b77b4c80eef41ffed76c3d38e0863017a7947ceca96990c91037b7b78f204b"
+    "previewModeId": "b255c4a27189685307d4d00fd77c1a8a",
+    "previewModeSigningKey": "02e3d4224a24b08925e80c075088296b81f83b670a2928ee3ac8b346c7420d23",
+    "previewModeEncryptionKey": "c5d65776a8bacfc94fecf466e8d6e60d746e84f3f9d2207b203a32d3c9231fbe"
   }
 }

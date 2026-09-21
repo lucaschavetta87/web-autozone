@@ -3,9 +3,9 @@ import React, { useState } from 'react';
 import {
   FaShoppingCart, FaTimes, FaMinus, FaPlus,
   FaWhatsapp, FaStore, FaMotorcycle,
-  FaBoxOpen, FaFilePdf
+  FaBoxOpen, FaFilePdf, FaUserTie
 } from 'react-icons/fa';
-import { supabase } from '../lib/supabase'; // 👈 Asegúrate de que la ruta a supabase sea correcta según tu proyecto
+import { supabase } from '../lib/supabase';
 
 interface Variedad {
   id: string;
@@ -38,6 +38,8 @@ interface CartSidebarProps {
   setMetodoEnvio: (metodo: string) => void;
   direccion: string;
   setDireccion: (dir: string) => void;
+  /** Lista opcional de vendedores disponibles para sugerir al cliente */
+  vendedoresDisponibles?: string[];
 }
 
 const WHATSAPP_NUMERO = '5492616408145';
@@ -45,7 +47,8 @@ const WHATSAPP_NUMERO = '5492616408145';
 export default function CartSidebar({
   carrito, setMostrarCarrito, modificarCantidad, totalCarrito,
   azulModerno, metodoEnvio, setMetodoEnvio,
-  direccion, setDireccion
+  direccion, setDireccion,
+  vendedoresDisponibles = []
 }: CartSidebarProps) {
 
   const [pasoCheckout, setPasoCheckout] = useState(false);
@@ -53,6 +56,7 @@ export default function CartSidebar({
   const [telefonoCliente, setTelefonoCliente] = useState('');
   const [provincia, setProvincia] = useState('Mendoza');
   const [departamento, setDepartamento] = useState('');
+  const [vendedorAsignado, setVendedorAsignado] = useState(''); // 👈 NUEVO ESTADO PARA EL VENDEDOR OPCIONAL
   const [guardando, setGuardando] = useState(false);
 
   const inputStyle: React.CSSProperties = {
@@ -100,13 +104,17 @@ export default function CartSidebar({
       doc.setFont("helvetica", "normal");
       doc.text(`Nombre: ${nombreCliente || 'No especificado'}`, 20, 60);
       doc.text(`Teléfono: ${telefonoCliente || 'No especificado'}`, 20, 67);
+      if (vendedorAsignado.trim()) {
+        doc.text(`Vendedor asignado: ${vendedorAsignado.trim()}`, 20, 74);
+      }
       
-      doc.text(`Entrega: ${metodoEnvio === 'envio' ? 'Envío a Domicilio' : 'Retiro en Local'}`, 20, 74);
+      const yEntrega = vendedorAsignado.trim() ? 81 : 74;
+      doc.text(`Entrega: ${metodoEnvio === 'envio' ? 'Envío a Domicilio' : 'Retiro en Local'}`, 20, yEntrega);
       if (metodoEnvio === 'envio') {
-        doc.text(`Dirección: ${direccion}, ${departamento}, ${provincia}`, 20, 81);
+        doc.text(`Dirección: ${direccion}, ${departamento}, ${provincia}`, 20, yEntrega + 7);
       }
 
-      let startY = metodoEnvio === 'envio' ? 90 : 85;
+      let startY = metodoEnvio === 'envio' ? yEntrega + 16 : yEntrega + 11;
       doc.line(20, startY, 190, startY);
       
       startY += 10;
@@ -146,7 +154,7 @@ export default function CartSidebar({
     }
   };
 
-  // 🔥 ENVÍO Y REGISTRO EN SUPABASE + WHATSAPP
+  // 🔥 ENVÍO Y REGISTRO EN SUPABASE + WHATSAPP (INCLUYENDO VENDEDOR)
   const enviarPedidoWhatsApp = async () => {
     if (!nombreCliente.trim() || !telefonoCliente.trim()) {
       alert("Por favor, ingresá tu Nombre y Teléfono.");
@@ -164,6 +172,11 @@ export default function CartSidebar({
         ? `${direccion}, ${departamento}, ${provincia}` 
         : 'Retiro en local';
 
+      const vendedorFinal = vendedorAsignado.trim() || null;
+
+      // 1. Guardar en Supabase incluyendo la columna vendedor y dentro de los productos por compatibilidad
+      const productosConVendedor = carrito.map(it => ({ ...it, vendedor: vendedorFinal }));
+
       const { error: errorSupabase } = await supabase
         .from('pedidos_web')
         .insert([{
@@ -171,21 +184,35 @@ export default function CartSidebar({
           telefono: telefonoCliente.trim(),
           metodo_envio: metodoEnvio,
           direccion: direccionCompleta,
-          productos: carrito,
+          productos: productosConVendedor,
           total: totalCarrito,
-          estado: 'pendiente'
+          estado: 'pendiente',
+          vendedor: vendedorFinal // 👈 Se guarda en la columna vendedor si existe en tu tabla
         }]);
 
       if (errorSupabase) {
         console.error("Error al guardar en Supabase:", errorSupabase.message);
-        alert("El pedido se generó pero hubo un problema al guardarlo en el sistema. Continuaremos con WhatsApp.");
+        // Intentamos insertar sin la columna vendedor directa por si acaso no fue creada aún en la base de datos
+        await supabase.from('pedidos_web').insert([{
+          nombre: nombreCliente.trim(),
+          telefono: telefonoCliente.trim(),
+          metodo_envio: metodoEnvio,
+          direccion: direccionCompleta,
+          productos: productosConVendedor,
+          total: totalCarrito,
+          estado: 'pendiente'
+        }]);
       }
 
       // 2. Armar el mensaje para WhatsApp
       let mensaje = `✨ *NUEVO PEDIDO - DISTRIBUIDORA INDIA* ✨\n\n`;
       mensaje += `*Datos del Cliente:*\n`;
       mensaje += `👤 Nombre: ${nombreCliente}\n`;
-      mensaje += `📱 Teléfono: ${telefonoCliente}\n\n`;
+      mensaje += `📱 Teléfono: ${telefonoCliente}\n`;
+      if (vendedorFinal) {
+        mensaje += `🧑‍💼 Vendedor asignado: ${vendedorFinal}\n`;
+      }
+      mensaje += `\n`;
       
       if (metodoEnvio === 'envio') {
         mensaje += `🚚 *Método:* Envío a domicilio\n`;
@@ -368,9 +395,26 @@ export default function CartSidebar({
                   <input type="text" value={nombreCliente} onChange={e => setNombreCliente(e.target.value)} style={inputStyle} placeholder="Ej: Juan Pérez" />
                 </div>
                 
-                <div style={{ marginBottom: '25px' }}>
+                <div style={{ marginBottom: '20px' }}>
                   <label style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Teléfono (WhatsApp) *</label>
                   <input type="tel" value={telefonoCliente} onChange={e => setTelefonoCliente(e.target.value)} style={inputStyle} placeholder="Ej: 261 555 5555" />
+                </div>
+
+                {/* 👈 NUEVO CAMPO OPCIONAL: VENDEDOR ASIGNADO */}
+                <div style={{ marginBottom: '25px' }}>
+                  <label style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <FaUserTie size={14} color={azulModerno} /> Vendedor asignado (Opcional)
+                  </label>
+                  <input 
+                    type="text" 
+                    value={vendedorAsignado} 
+                    onChange={e => setVendedorAsignado(e.target.value)} 
+                    style={inputStyle} 
+                    placeholder="Ej: Nombre del vendedor (si te atendió alguno)" 
+                  />
+                  <span style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '4px', display: 'block' }}>
+                    Si ningún vendedor te atendió previamente, podés dejarlo en blanco y se asignará luego.
+                  </span>
                 </div>
 
                 <h4 style={{ margin: '0 0 20px', fontSize: '1.1rem', color: '#1e293b', fontWeight: 800 }}>2. Método de Entrega</h4>
