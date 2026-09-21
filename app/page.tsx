@@ -27,6 +27,7 @@ interface Producto {
   subcategoria?: string; 
   descripcion?: string;
   variedades?: Variedad[];
+  sin_stock?: boolean;
 }
 
 interface ItemCarrito { 
@@ -107,12 +108,13 @@ export default function DistribuidoraIndiaMendoza() {
         const mapeados = data.map((item: any) => ({
           id: Number(item.id),
           nombre: item.nombre,
-          precio: Number(item.precio_mayorista || 0), 
+          precio: Number(item.precio_mayorista || 0),
           img: item.imagen_url || `https://picsum.photos/seed/${item.id}/300/300`,
           categoria: String(item.categoria || 'general').toLowerCase().trim(),
           subcategoria: item.subcategoria ? String(item.subcategoria).toLowerCase().trim() : undefined,
           descripcion: item.descripcion || 'Producto directo importado de la India.',
-          variedades: Array.isArray(item.variedades) ? item.variedades : []
+          variedades: Array.isArray(item.variedades) ? item.variedades : [],
+          sin_stock: Boolean(item.sin_stock)
         }));
         setProductosBase(mapeados);
       }
