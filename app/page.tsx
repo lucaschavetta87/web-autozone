@@ -179,8 +179,16 @@ export default function DistribuidoraIndiaMendoza() {
     }
   }, [notificacion]);
 
-  const modificarCantidad = (id: number, delta: number) => {
-    setCarrito(prev => prev.map(item => item.producto.id === id ? { ...item, cantidad: item.cantidad + delta } : item).filter(item => item.cantidad > 0));
+  const modificarCantidad = (id: string | number, delta: number, variedadId?: string) => {
+    const numId = typeof id === 'string' ? parseInt(id, 10) : id;
+    setCarrito(prev => prev.map(item => {
+      const matchProducto = item.producto.id === numId;
+      const matchVariedad = variedadId !== undefined ? item.variedad?.id === variedadId : true;
+      if (matchProducto && matchVariedad) {
+        return { ...item, cantidad: item.cantidad + delta };
+      }
+      return item;
+    }).filter(item => item.cantidad > 0));
   };
 
   const totalCarrito = carrito.reduce((acc, item) => acc + (item.producto.precio * item.cantidad), 0);
