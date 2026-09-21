@@ -573,7 +573,7 @@ function Navbar({ vista, setVista, cantidadTotal, setMostrarCarrito, azulModerno
           top: 80px;
           left: 0;
           width: 100%;
-          background: rgba(100, 70, 150, 0.95);
+          background: rgba(213, 189, 36, 0.95);
           backdrop-filter: blur(15px);
           padding: 20px;
           display: flex;
