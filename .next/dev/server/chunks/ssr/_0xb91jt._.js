@@ -652,17 +652,24 @@ const CATEGORIAS_DEFAULT = [
 ];
 const SIN_SUB = '__sin__';
 const capitalizar = (t)=>t.replace(/\S+/g, (w)=>w.charAt(0).toUpperCase() + w.slice(1));
+const cmpTexto = (a, b)=>String(a || '').localeCompare(String(b || ''), 'es', {
+        numeric: true,
+        sensitivity: 'base'
+    });
 function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino, setBusquedaTermino, categoriaActiva, setCategoriaActiva, paginaActual, setPaginaActual, totalPaginas, agregarAlCarrito, cantidadTotal, setMostrarCarrito, azulModerno, novedades }) {
     const [productoSeleccionado, setProductoSeleccionado] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(null);
     const [cantidadModal, setCantidadModal] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(1);
     const [variedadModal, setVariedadModal] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(null);
     const [subcategoriaActiva, setSubcategoriaActiva] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])('todos');
-    const [ordenFiltro, setOrdenFiltro] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])('novedades');
+    const [ordenFiltro, setOrdenFiltro] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])('carpeta');
     // Estados para lectura de Base de Datos y UI del Acordeón
     const [categorias, setCategorias] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(CATEGORIAS_DEFAULT);
     const [subcategoriasDB, setSubcategoriasDB] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])([]);
     const [abiertas, setAbiertas] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])({});
     const [mostrarOtras, setMostrarOtras] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(false);
+    // Aviso "agregado al carrito"
+    const [aviso, setAviso] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])('');
+    const avisoTimer = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useRef"])(null);
     // MARCAS PRINCIPALES (Banners de arriba intactos)
     const marcasPrincipales = [
         {
@@ -717,6 +724,16 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
         };
         cargarDatos();
     }, []);
+    (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useEffect"])(()=>{
+        if (!productoSeleccionado) return;
+        const onKey = (e)=>{
+            if (e.key === 'Escape') setProductoSeleccionado(null);
+        };
+        window.addEventListener('keydown', onKey);
+        return ()=>window.removeEventListener('keydown', onKey);
+    }, [
+        productoSeleccionado
+    ]);
     /* =========================================================
      2. LÓGICA DE ORGANIZACIÓN DE CARPETAS (Igual a GestionStock)
      ========================================================= */ const conteosGlobales = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useMemo"])(()=>{
@@ -743,7 +760,23 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
     ]);
     const principales = categorias.filter((c)=>IDS_PRINCIPALES.includes(String(c.id).toLowerCase())).sort((a, b)=>IDS_PRINCIPALES.indexOf(String(a.id).toLowerCase()) - IDS_PRINCIPALES.indexOf(String(b.id).toLowerCase()));
     const principalesFinal = CATEGORIAS_PRINCIPALES.map((p)=>principales.find((c)=>String(c.id).toLowerCase() === p.id) || p);
-    const otras = categorias.filter((c)=>!IDS_PRINCIPALES.includes(String(c.id).toLowerCase())).sort((a, b)=>String(a.label).localeCompare(String(b.label)));
+    // En la web solo se muestran las "otras categorías" que tienen productos (incluye las que
+    // existen en los productos pero no están en la tabla de categorías)
+    const otras = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useMemo"])(()=>{
+        const idsTabla = new Set(categorias.map((c)=>String(c.id).toLowerCase()));
+        const deTabla = categorias.filter((c)=>!IDS_PRINCIPALES.includes(String(c.id).toLowerCase()));
+        const derivadas = Object.keys(conteosGlobales).filter((id)=>!idsTabla.has(id) && !IDS_PRINCIPALES.includes(id)).map((id)=>({
+                id,
+                label: capitalizar(id.replace(/_/g, ' '))
+            }));
+        return [
+            ...deTabla,
+            ...derivadas
+        ].filter((c)=>(conteosGlobales[String(c.id).toLowerCase()]?.total || 0) > 0).sort((a, b)=>cmpTexto(a.label, b.label));
+    }, [
+        categorias,
+        conteosGlobales
+    ]);
     const subsDe = (catId)=>{
         const mapa = new Map();
         // Subcategorías creadas en la base de datos
@@ -756,7 +789,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                 key,
                 label,
                 count: conteosGlobales[catId]?.subs[key] || 0
-            })).sort((a, b)=>a.label.localeCompare(b.label));
+            })).sort((a, b)=>cmpTexto(a.label, b.label));
     };
     /* =========================================================
      3. LÓGICA DE FILTRADO DE PRODUCTOS
@@ -766,14 +799,18 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
         productosFiltrados,
         categoriaActiva
     ]);
-    // Si hay subcategorías en la categoría activa (solo para las tarjetas visuales grandes)
+    // Tarjetas visuales grandes: solo subcategorías con productos, con foto de un producto como respaldo
     const subcategoriasVisualesConConteo = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useMemo"])(()=>{
         if (categoriaActiva === 'todos') return [];
-        return subsDe(categoriaActiva).filter((s)=>s.count > 0);
+        return subsDe(categoriaActiva).filter((s)=>s.count > 0).map((s)=>({
+                ...s,
+                imagen: productosDeCategoria.find((p)=>(p.subcategoria || '').trim().toLowerCase() === s.key && p.img)?.img || ''
+            }));
     }, [
         conteosGlobales,
         categoriaActiva,
-        subcategoriasDB
+        subcategoriasDB,
+        productosDeCategoria
     ]);
     const productosFinales = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useMemo"])(()=>{
         let filtrados = subcategoriaActiva === 'todos' ? productosDeCategoria : productosDeCategoria.filter((p)=>{
@@ -787,7 +824,14 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
             if (ordenFiltro === 'mas_vendidos') return (b.ventas || 0) - (a.ventas || 0);
             if (ordenFiltro === 'menor_precio') return a.precio - b.precio;
             if (ordenFiltro === 'mayor_precio') return b.precio - a.precio;
-            return 0; // novedades
+            if (ordenFiltro === 'novedades') return (Number(b.id) || 0) - (Number(a.id) || 0);
+            // Por defecto: en el orden de las carpetas (marca > subcategoría > nombre). Sin subcategoría al final.
+            const catCmp = cmpTexto(a.categoria, b.categoria);
+            if (catCmp !== 0) return catCmp;
+            const sinA = (a.subcategoria || '').trim() ? 0 : 1;
+            const sinB = (b.subcategoria || '').trim() ? 0 : 1;
+            if (sinA !== sinB) return sinA - sinB;
+            return cmpTexto(a.subcategoria, b.subcategoria) || cmpTexto(a.nombre, b.nombre);
         });
     }, [
         productosDeCategoria,
@@ -795,10 +839,43 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
         categoriaActiva,
         ordenFiltro
     ]);
+    // Dentro de una marca, en orden "por categoría", se muestran secciones por subcategoría
+    const grupos = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useMemo"])(()=>{
+        if (!(ordenFiltro === 'carpeta' && categoriaActiva !== 'todos' && subcategoriaActiva === 'todos')) return null;
+        const etiquetas = new Map(subsDe(categoriaActiva).map((s)=>[
+                s.key,
+                s.label
+            ]));
+        const m = new Map();
+        productosFinales.forEach((p)=>{
+            const k = (p.subcategoria || '').trim().toLowerCase() || SIN_SUB;
+            if (!m.has(k)) m.set(k, []);
+            m.get(k).push(p);
+        });
+        if (m.size < 2) return null;
+        return Array.from(m.entries()).map(([k, items])=>({
+                key: k,
+                titulo: k === SIN_SUB ? 'Otros productos' : etiquetas.get(k) || capitalizar(k),
+                items
+            }));
+    }, [
+        productosFinales,
+        ordenFiltro,
+        categoriaActiva,
+        subcategoriaActiva,
+        subcategoriasDB
+    ]);
     const abrirModalProducto = (p)=>{
         setProductoSeleccionado(p);
         setCantidadModal(1);
         setVariedadModal(p.variedades && p.variedades.length > 0 ? p.variedades[0] : null);
+    };
+    // Agrega al carrito y muestra un aviso breve
+    const agregar = (p, cantidad, variedad)=>{
+        agregarAlCarrito(p, cantidad, variedad ?? null);
+        setAviso(`${cantidad} × ${p.nombre}${variedad ? ` (${variedad.nombre})` : ''} agregado al carrito`);
+        if (avisoTimer.current) clearTimeout(avisoTimer.current);
+        avisoTimer.current = setTimeout(()=>setAviso(''), 2200);
     };
     /* =========================================================
      FUNCIONES DE UI PARA LA BARRA LATERAL (CARPETAS WEB)
@@ -846,7 +923,8 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
         };
         const estaAbierta = abiertas[catId];
         const esCatActiva = categoriaActiva === catId && subcategoriaActiva === 'todos';
-        const subcarpetas = subsDe(catId);
+        // En la web no se muestran carpetas vacías
+        const subcarpetas = subsDe(catId).filter((s)=>s.count > 0);
         return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
             children: [
                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -869,12 +947,13 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                 display: 'flex',
                                 justifyContent: 'center',
                                 color: '#9ca3af',
-                                fontSize: '0.7rem'
+                                fontSize: '0.7rem',
+                                visibility: subcarpetas.length > 0 ? 'visible' : 'hidden'
                             },
                             children: estaAbierta ? '▼' : '▶'
                         }, void 0, false, {
                             fileName: "[project]/components/CatalogoView.tsx",
-                            lineNumber: 266,
+                            lineNumber: 330,
                             columnNumber: 11
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -888,7 +967,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                             }
                         }, void 0, false, {
                             fileName: "[project]/components/CatalogoView.tsx",
-                            lineNumber: 271,
+                            lineNumber: 335,
                             columnNumber: 11
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -900,7 +979,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                             children: cat.label
                         }, void 0, false, {
                             fileName: "[project]/components/CatalogoView.tsx",
-                            lineNumber: 273,
+                            lineNumber: 337,
                             columnNumber: 11
                         }, this),
                         info.total > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -913,16 +992,16 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                             children: info.total
                         }, void 0, false, {
                             fileName: "[project]/components/CatalogoView.tsx",
-                            lineNumber: 275,
+                            lineNumber: 339,
                             columnNumber: 30
                         }, this)
                     ]
                 }, void 0, true, {
                     fileName: "[project]/components/CatalogoView.tsx",
-                    lineNumber: 259,
+                    lineNumber: 323,
                     columnNumber: 9
                 }, this),
-                estaAbierta && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                estaAbierta && subcarpetas.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                     style: {
                         marginLeft: '24px',
                         borderLeft: '2px solid #f3f4f6',
@@ -960,7 +1039,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         }
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 291,
+                                        lineNumber: 355,
                                         columnNumber: 19
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -972,10 +1051,10 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         children: sub.label
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 293,
+                                        lineNumber: 357,
                                         columnNumber: 19
                                     }, this),
-                                    sub.count > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                         style: {
                                             marginLeft: 'auto',
                                             fontSize: '0.75rem',
@@ -985,17 +1064,17 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         children: sub.count
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 295,
-                                        columnNumber: 37
+                                        lineNumber: 359,
+                                        columnNumber: 19
                                     }, this)
                                 ]
                             }, sub.key, true, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 283,
+                                lineNumber: 347,
                                 columnNumber: 17
                             }, this);
                         }),
-                        info.sin > 0 && subcarpetas.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                        info.sin > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                             style: {
                                 ...baseFila(categoriaActiva === catId && subcategoriaActiva === SIN_SUB),
                                 fontSize: '0.86rem',
@@ -1015,7 +1094,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                     }
                                 }, void 0, false, {
                                     fileName: "[project]/components/CatalogoView.tsx",
-                                    lineNumber: 305,
+                                    lineNumber: 369,
                                     columnNumber: 17
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1024,10 +1103,10 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         textOverflow: 'ellipsis',
                                         whiteSpace: 'nowrap'
                                     },
-                                    children: "Sin subcategoría"
+                                    children: "Otros"
                                 }, void 0, false, {
                                     fileName: "[project]/components/CatalogoView.tsx",
-                                    lineNumber: 306,
+                                    lineNumber: 370,
                                     columnNumber: 17
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1040,28 +1119,30 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                     children: info.sin
                                 }, void 0, false, {
                                     fileName: "[project]/components/CatalogoView.tsx",
-                                    lineNumber: 307,
+                                    lineNumber: 371,
                                     columnNumber: 17
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/CatalogoView.tsx",
-                            lineNumber: 301,
+                            lineNumber: 365,
                             columnNumber: 15
                         }, this)
                     ]
                 }, void 0, true, {
                     fileName: "[project]/components/CatalogoView.tsx",
-                    lineNumber: 279,
+                    lineNumber: 343,
                     columnNumber: 11
                 }, this)
             ]
         }, catId, true, {
             fileName: "[project]/components/CatalogoView.tsx",
-            lineNumber: 258,
+            lineNumber: 322,
             columnNumber: 7
         }, this);
     };
+    const nombreCategoriaActiva = categoriaActiva === 'todos' ? '' : capitalizar(categoriaActiva.replace(/_/g, ' '));
+    const etiquetaCategoriaActiva = categorias.find((c)=>String(c.id).toLowerCase() === categoriaActiva.toLowerCase())?.label || nombreCategoriaActiva;
     return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
         style: {
             padding: '40px 4% 100px',
@@ -1079,7 +1160,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
         .card-marca.activa { border-color: ${azulModerno}; box-shadow: 0 0 0 2px ${azulModerno}40; }
 
         .layout-catalogo { display: flex; gap: 35px; align-items: flex-start; }
-        .sidebar-filtros { width: 300px; flex-shrink: 0; background: #fff; padding: 25px 20px; border-radius: 20px; border: 1px solid #f3f4f6; box-shadow: 0 4px 15px rgba(0,0,0,0.03); position: sticky; top: 100px; max-height: calc(100vh - 120px); overflow-y: auto; }
+        .sidebar-filtros { width: 300px; flex-shrink: 0; background: #fff; padding: 25px 20px; border-radius: 20px; border: 1px solid #f3f4f6; box-shadow: 0 4px 15px rgba(0,0,0,0.03); position: sticky; top: 100px; max-height: calc(100vh - 120px); overflow-y: auto; box-sizing: border-box; }
         
         .sidebar-filtros::-webkit-scrollbar { width: 6px; }
         .sidebar-filtros::-webkit-scrollbar-track { background: transparent; }
@@ -1090,8 +1171,12 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
         .select-orden { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #e5e7eb; background: #f9fafb; color: #374151; font-size: 0.9rem; outline: none; margin-bottom: 25px; cursor: pointer; }
         .select-orden:focus { border-color: ${azulModerno}; }
 
-        .buscador-sidebar { width: 100%; padding: 14px 20px; border-radius: 12px; border: 1px solid #e5e7eb; background: #f9fafb; color: #1f2937; font-size: 0.95rem; outline: none; transition: border 0.3s; margin-bottom: 25px; }
+        .buscador-sidebar { width: 100%; box-sizing: border-box; padding: 14px 20px; border-radius: 12px; border: 1px solid #e5e7eb; background: #f9fafb; color: #1f2937; font-size: 0.95rem; outline: none; transition: border 0.3s; margin-bottom: 25px; }
         .buscador-sidebar:focus { border-color: ${azulModerno}; background: #fff; box-shadow: 0 0 0 3px ${azulModerno}20; }
+
+        .migas { margin-bottom: 20px; font-size: 0.9rem; color: #6b7280; font-weight: 600; text-transform: uppercase; }
+        .migas button { background: none; border: none; padding: 0; font: inherit; color: inherit; text-transform: inherit; cursor: pointer; }
+        .migas button:hover { color: ${azulModerno}; }
 
         .grid-subcategorias-visual { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; margin-bottom: 40px; }
         .card-subcat-visual { position: relative; height: 220px; border-radius: 16px; overflow: hidden; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.06); display: flex; align-items: flex-end; border: 1px solid #eaeaea; transition: transform 0.3s ease; }
@@ -1100,11 +1185,20 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
         .card-subcat-visual:hover img { transform: scale(1.08); }
         .titulo-subcat-visual { position: relative; z-index: 2; width: 100%; background: rgba(255,255,255,0.96); padding: 14px 12px; text-align: center; border-top: 1px solid #eaeaea; }
 
-        .grid-productos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 25px; }
+        .cabecera-grupo { display: flex; align-items: baseline; gap: 10px; margin: 8px 0 16px; padding-bottom: 8px; border-bottom: 2px solid ${azulModerno}22; }
+        .cabecera-grupo h3 { margin: 0; font-size: 1.05rem; font-weight: 900; color: #1f2937; text-transform: uppercase; }
+        .cabecera-grupo span { font-size: 0.8rem; color: #6b7280; font-weight: 600; }
+        .grupo-productos { margin-bottom: 36px; }
+
+        .grid-productos { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 25px; }
         .card-producto { background-color: #fff; border-radius: 16px; overflow: hidden; border: 1px solid #f3f4f6; display: flex; flex-direction: column; justify-content: space-between; transition: all 0.3s ease; box-shadow: 0 4px 10px rgba(0,0,0,0.02); }
         .card-producto:hover { box-shadow: 0 10px 25px rgba(0,0,0,0.08); transform: translateY(-4px); }
         .img-contenedor-mobile { width: 100%; height: 200px; overflow: hidden; cursor: pointer; background: #f9fafb; display: flex; align-items: center; justify-content: center; }
         .img-catalogo { width: 100%; height: 100%; object-fit: contain; padding: 10px; }
+
+        .fila-agregar { display: flex; gap: 8px; }
+        .btn-variedad { width: 100%; height: 38px; border-radius: 10px; border: none; background-color: ${azulModerno}; color: #fff; font-weight: 800; cursor: pointer; font-size: 0.8rem; letter-spacing: 0.03em; }
+        .btn-variedad:hover { filter: brightness(1.08); }
 
         .selector-cantidad { display: flex; align-items: center; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden; background: #fff; height: 42px; flex-shrink: 0; }
         .selector-cantidad button { background: #f9fafb; border: none; width: 36px; height: 100%; display: flex; align-items: center; justify-content: center; cursor: pointer; font-weight: bold; color: #4b5563; transition: background 0.2s; font-size: 1.1rem; }
@@ -1114,15 +1208,20 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
         .chip-variedad { padding: 6px 14px; border-radius: 999px; border: 1px solid #e5e7eb; font-size: 0.8rem; font-weight: 700; cursor: pointer; transition: all 0.2s; color: #4b5563; background: #fff; }
         .chip-variedad.activa { border-color: ${azulModerno}; background: ${azulModerno}; color: #fff; }
 
+        .aviso-carrito { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); background: #111827; color: #fff; padding: 12px 20px; border-radius: 999px; font-size: 0.88rem; font-weight: 600; display: flex; align-items: center; gap: 10px; z-index: 6000; box-shadow: 0 10px 30px rgba(0,0,0,0.25); max-width: 90vw; }
+
         @media (max-width: 860px) {
           .layout-catalogo { flex-direction: column; }
           .sidebar-filtros { width: 100%; position: relative; top: 0; margin-bottom: 20px; max-height: none; }
           .grid-subcategorias-visual { grid-template-columns: repeat(2, 1fr); }
+          .grid-productos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+          .fila-agregar { flex-direction: column; }
+          .fila-agregar .selector-cantidad { align-self: center; }
         }
       `
             }, void 0, false, {
                 fileName: "[project]/components/CatalogoView.tsx",
-                lineNumber: 319,
+                lineNumber: 386,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1147,7 +1246,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                 children: marca.descripcion
                             }, void 0, false, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 385,
+                                lineNumber: 470,
                                 columnNumber: 15
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h3", {
@@ -1161,7 +1260,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                 children: marca.nombre
                             }, void 0, false, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 386,
+                                lineNumber: 471,
                                 columnNumber: 15
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1176,19 +1275,19 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 387,
+                                lineNumber: 472,
                                 columnNumber: 15
                             }, this)
                         ]
                     }, marca.id, true, {
                         fileName: "[project]/components/CatalogoView.tsx",
-                        lineNumber: 379,
+                        lineNumber: 464,
                         columnNumber: 13
                     }, this);
                 })
             }, void 0, false, {
                 fileName: "[project]/components/CatalogoView.tsx",
-                lineNumber: 371,
+                lineNumber: 456,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1200,12 +1299,13 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("input", {
                                 type: "text",
                                 className: "buscador-sidebar",
-                                placeholder: `🔍 Buscar en ${categoriaActiva === 'todos' ? 'todo' : capitalizar(categoriaActiva.replace(/_/g, ' '))}...`,
+                                placeholder: `🔍 Buscar en ${categoriaActiva === 'todos' ? 'todo' : etiquetaCategoriaActiva}...`,
                                 value: busquedaTermino,
-                                onChange: (e)=>setBusquedaTermino(e.target.value)
+                                onChange: (e)=>setBusquedaTermino(e.target.value),
+                                "aria-label": "Buscar productos"
                             }, void 0, false, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 397,
+                                lineNumber: 482,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1222,7 +1322,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         color: azulModerno
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 406,
+                                        lineNumber: 492,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h4", {
@@ -1234,13 +1334,13 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         children: "Filtros"
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 407,
+                                        lineNumber: 493,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 405,
+                                lineNumber: 491,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("select", {
@@ -1249,11 +1349,19 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                 onChange: (e)=>setOrdenFiltro(e.target.value),
                                 children: [
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
+                                        value: "carpeta",
+                                        children: "Por categoría"
+                                    }, void 0, false, {
+                                        fileName: "[project]/components/CatalogoView.tsx",
+                                        lineNumber: 501,
+                                        columnNumber: 13
+                                    }, this),
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
                                         value: "novedades",
                                         children: "Novedades"
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 415,
+                                        lineNumber: 502,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -1261,7 +1369,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         children: "Más Vendidos"
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 416,
+                                        lineNumber: 503,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -1269,7 +1377,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         children: "Menor Precio"
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 417,
+                                        lineNumber: 504,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -1277,13 +1385,13 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         children: "Mayor Precio"
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 418,
+                                        lineNumber: 505,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 410,
+                                lineNumber: 496,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1309,14 +1417,14 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                 }
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 427,
+                                                lineNumber: 514,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                 children: "Todo el catálogo"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 428,
+                                                lineNumber: 515,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1329,13 +1437,13 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                 children: productosFiltrados.length
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 429,
+                                                lineNumber: 516,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 423,
+                                        lineNumber: 510,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1350,7 +1458,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         children: "Marcas principales"
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 432,
+                                        lineNumber: 519,
                                         columnNumber: 13
                                     }, this),
                                     principalesFinal.map((cat)=>renderCarpetaSidebar(cat)),
@@ -1380,7 +1488,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                         children: mostrarOtras ? '▼' : '▶'
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/CatalogoView.tsx",
-                                                        lineNumber: 443,
+                                                        lineNumber: 530,
                                                         columnNumber: 19
                                                     }, this),
                                                     "Otras categorías (",
@@ -1389,7 +1497,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 439,
+                                                lineNumber: 526,
                                                 columnNumber: 17
                                             }, this),
                                             mostrarOtras && otras.map((cat)=>renderCarpetaSidebar(cat))
@@ -1398,35 +1506,67 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 422,
+                                lineNumber: 509,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/CatalogoView.tsx",
-                        lineNumber: 395,
+                        lineNumber: 480,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("main", {
                         className: "main-productos",
                         children: [
-                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                                style: {
-                                    marginBottom: '20px',
-                                    fontSize: '0.9rem',
-                                    color: '#6b7280',
-                                    fontWeight: '600',
-                                    textTransform: 'uppercase'
-                                },
+                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("nav", {
+                                className: "migas",
                                 children: [
-                                    "Inicio » Productos ",
-                                    categoriaActiva !== 'todos' && `» ${capitalizar(categoriaActiva.replace(/_/g, ' '))}`,
-                                    " ",
-                                    subcategoriaActiva !== 'todos' && subcategoriaActiva !== SIN_SUB && `» ${capitalizar(subcategoriaActiva)}`
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
+                                        onClick: ()=>manejarSeleccionCategoria('todos'),
+                                        children: "Inicio"
+                                    }, void 0, false, {
+                                        fileName: "[project]/components/CatalogoView.tsx",
+                                        lineNumber: 543,
+                                        columnNumber: 13
+                                    }, this),
+                                    " » ",
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
+                                        onClick: ()=>manejarSeleccionCategoria('todos'),
+                                        children: "Productos"
+                                    }, void 0, false, {
+                                        fileName: "[project]/components/CatalogoView.tsx",
+                                        lineNumber: 543,
+                                        columnNumber: 90
+                                    }, this),
+                                    categoriaActiva !== 'todos' && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Fragment"], {
+                                        children: [
+                                            " » ",
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
+                                                onClick: ()=>manejarSeleccionCategoria(categoriaActiva),
+                                                children: etiquetaCategoriaActiva
+                                            }, void 0, false, {
+                                                fileName: "[project]/components/CatalogoView.tsx",
+                                                lineNumber: 544,
+                                                columnNumber: 50
+                                            }, this)
+                                        ]
+                                    }, void 0, true),
+                                    subcategoriaActiva !== 'todos' && subcategoriaActiva !== SIN_SUB && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Fragment"], {
+                                        children: [
+                                            " » ",
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                children: capitalizar(subcategoriaActiva)
+                                            }, void 0, false, {
+                                                fileName: "[project]/components/CatalogoView.tsx",
+                                                lineNumber: 545,
+                                                columnNumber: 87
+                                            }, this)
+                                        ]
+                                    }, void 0, true)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 455,
+                                lineNumber: 542,
                                 columnNumber: 11
                             }, this),
                             categoriaActiva !== 'todos' && subcategoriaActiva === 'todos' && subcategoriasVisualesConConteo.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1436,11 +1576,12 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         onClick: ()=>manejarSeleccionSubcategoria(categoriaActiva, sub.key),
                                         children: [
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("img", {
-                                                src: imagenesSubcategorias[sub.key] || '/imagenes/banner.jpg',
-                                                alt: sub.label
+                                                src: imagenesSubcategorias[sub.key] || sub.imagen || '/imagenes/banner.jpg',
+                                                alt: sub.label,
+                                                loading: "lazy"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 464,
+                                                lineNumber: 553,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1457,7 +1598,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                         children: sub.label
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/CatalogoView.tsx",
-                                                        lineNumber: 466,
+                                                        lineNumber: 555,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1472,24 +1613,41 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/CatalogoView.tsx",
-                                                        lineNumber: 467,
+                                                        lineNumber: 556,
                                                         columnNumber: 21
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 465,
+                                                lineNumber: 554,
                                                 columnNumber: 19
                                             }, this)
                                         ]
                                     }, `visual-${sub.key}`, true, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 463,
+                                        lineNumber: 552,
                                         columnNumber: 17
                                     }, this))
                             }, void 0, false, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 461,
+                                lineNumber: 550,
+                                columnNumber: 13
+                            }, this),
+                            productosFinales.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                style: {
+                                    marginBottom: '16px',
+                                    fontSize: '0.85rem',
+                                    color: '#6b7280'
+                                },
+                                children: [
+                                    "Mostrando ",
+                                    productosFinales.length,
+                                    " ",
+                                    productosFinales.length === 1 ? 'resultado' : 'resultados'
+                                ]
+                            }, void 0, true, {
+                                fileName: "[project]/components/CatalogoView.tsx",
+                                lineNumber: 564,
                                 columnNumber: 13
                             }, this),
                             productosFinales.length === 0 ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1504,35 +1662,87 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                 children: "No se encontraron artículos con estos filtros."
                             }, void 0, false, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 476,
+                                lineNumber: 571,
                                 columnNumber: 13
-                            }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                            }, this) : grupos ? grupos.map((g)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                    className: "grupo-productos",
+                                    children: [
+                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                            className: "cabecera-grupo",
+                                            children: [
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h3", {
+                                                    children: g.titulo
+                                                }, void 0, false, {
+                                                    fileName: "[project]/components/CatalogoView.tsx",
+                                                    lineNumber: 578,
+                                                    columnNumber: 19
+                                                }, this),
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                    children: [
+                                                        g.items.length,
+                                                        " ",
+                                                        g.items.length === 1 ? 'producto' : 'productos'
+                                                    ]
+                                                }, void 0, true, {
+                                                    fileName: "[project]/components/CatalogoView.tsx",
+                                                    lineNumber: 579,
+                                                    columnNumber: 19
+                                                }, this)
+                                            ]
+                                        }, void 0, true, {
+                                            fileName: "[project]/components/CatalogoView.tsx",
+                                            lineNumber: 577,
+                                            columnNumber: 17
+                                        }, this),
+                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                            className: "grid-productos",
+                                            children: g.items.map((p)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(TarjetaProducto, {
+                                                    p: p,
+                                                    azulModerno: azulModerno,
+                                                    abrirModalProducto: abrirModalProducto,
+                                                    agregar: agregar
+                                                }, p.id, false, {
+                                                    fileName: "[project]/components/CatalogoView.tsx",
+                                                    lineNumber: 583,
+                                                    columnNumber: 21
+                                                }, this))
+                                        }, void 0, false, {
+                                            fileName: "[project]/components/CatalogoView.tsx",
+                                            lineNumber: 581,
+                                            columnNumber: 17
+                                        }, this)
+                                    ]
+                                }, g.key, true, {
+                                    fileName: "[project]/components/CatalogoView.tsx",
+                                    lineNumber: 576,
+                                    columnNumber: 15
+                                }, this)) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                 className: "grid-productos",
                                 children: productosFinales.map((p)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(TarjetaProducto, {
                                         p: p,
                                         azulModerno: azulModerno,
                                         abrirModalProducto: abrirModalProducto,
-                                        agregarAlCarrito: agregarAlCarrito
+                                        agregar: agregar
                                     }, p.id, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 482,
+                                        lineNumber: 591,
                                         columnNumber: 17
                                     }, this))
                             }, void 0, false, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 480,
+                                lineNumber: 589,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/CatalogoView.tsx",
-                        lineNumber: 453,
+                        lineNumber: 540,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/CatalogoView.tsx",
-                lineNumber: 393,
+                lineNumber: 478,
                 columnNumber: 7
             }, this),
             productoSeleccionado && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1559,7 +1769,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                         onClick: ()=>setProductoSeleccionado(null)
                     }, void 0, false, {
                         fileName: "[project]/components/CatalogoView.tsx",
-                        lineNumber: 498,
+                        lineNumber: 601,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1580,6 +1790,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                         children: [
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
                                 onClick: ()=>setProductoSeleccionado(null),
+                                "aria-label": "Cerrar",
                                 style: {
                                     position: 'absolute',
                                     top: '15px',
@@ -1600,12 +1811,12 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                     size: 16
                                 }, void 0, false, {
                                     fileName: "[project]/components/CatalogoView.tsx",
-                                    lineNumber: 501,
+                                    lineNumber: 604,
                                     columnNumber: 15
                                 }, this)
                             }, void 0, false, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 500,
+                                lineNumber: 603,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1626,12 +1837,12 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                     }
                                 }, void 0, false, {
                                     fileName: "[project]/components/CatalogoView.tsx",
-                                    lineNumber: 504,
+                                    lineNumber: 607,
                                     columnNumber: 15
                                 }, this)
                             }, void 0, false, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 503,
+                                lineNumber: 606,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1651,13 +1862,13 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                             letterSpacing: '1px'
                                         },
                                         children: [
-                                            capitalizar(productoSeleccionado.categoria.replace(/_/g, ' ')),
+                                            capitalizar((productoSeleccionado.categoria || '').replace(/_/g, ' ')),
                                             " ",
                                             productoSeleccionado.subcategoria && productoSeleccionado.subcategoria !== SIN_SUB ? `» ${capitalizar(productoSeleccionado.subcategoria)}` : ''
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 511,
+                                        lineNumber: 614,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h3", {
@@ -1671,7 +1882,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         children: productoSeleccionado.nombre
                                     }, void 0, false, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 514,
+                                        lineNumber: 617,
                                         columnNumber: 15
                                     }, this),
                                     productoSeleccionado.variedades && productoSeleccionado.variedades.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1687,7 +1898,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                 children: "ELEGÍ UNA VARIEDAD:"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 520,
+                                                lineNumber: 623,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1702,18 +1913,18 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                         children: v.nombre
                                                     }, v.id, false, {
                                                         fileName: "[project]/components/CatalogoView.tsx",
-                                                        lineNumber: 523,
+                                                        lineNumber: 626,
                                                         columnNumber: 23
                                                     }, this))
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 521,
+                                                lineNumber: 624,
                                                 columnNumber: 19
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 519,
+                                        lineNumber: 622,
                                         columnNumber: 17
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1734,11 +1945,11 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                 },
                                                 children: [
                                                     "$",
-                                                    productoSeleccionado.precio.toLocaleString('es-AR')
+                                                    (productoSeleccionado.precio * cantidadModal).toLocaleString('es-AR')
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 536,
+                                                lineNumber: 639,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1752,36 +1963,38 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                         children: [
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
                                                                 onClick: ()=>setCantidadModal((c)=>Math.max(1, c - 1)),
+                                                                "aria-label": "Quitar uno",
                                                                 children: "-"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                                lineNumber: 542,
+                                                                lineNumber: 645,
                                                                 columnNumber: 21
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                                 children: cantidadModal
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                                lineNumber: 543,
+                                                                lineNumber: 646,
                                                                 columnNumber: 21
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
-                                                                onClick: ()=>setCantidadModal((c)=>c + 1),
+                                                                onClick: ()=>setCantidadModal((c)=>Math.min(99, c + 1)),
+                                                                "aria-label": "Agregar uno",
                                                                 children: "+"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                                lineNumber: 544,
+                                                                lineNumber: 647,
                                                                 columnNumber: 21
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/CatalogoView.tsx",
-                                                        lineNumber: 541,
+                                                        lineNumber: 644,
                                                         columnNumber: 19
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
                                                         onClick: ()=>{
-                                                            agregarAlCarrito(productoSeleccionado, cantidadModal, variedadModal);
+                                                            agregar(productoSeleccionado, cantidadModal, variedadModal);
                                                             setProductoSeleccionado(null);
                                                         },
                                                         style: {
@@ -1803,49 +2016,86 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                                 size: 16
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                                lineNumber: 553,
+                                                                lineNumber: 656,
                                                                 columnNumber: 21
                                                             }, this),
                                                             " AGREGAR"
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/CatalogoView.tsx",
-                                                        lineNumber: 546,
+                                                        lineNumber: 649,
                                                         columnNumber: 19
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 540,
+                                                lineNumber: 643,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 535,
+                                        lineNumber: 638,
                                         columnNumber: 15
+                                    }, this),
+                                    cantidadModal > 1 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                        style: {
+                                            fontSize: '0.8rem',
+                                            color: '#6b7280',
+                                            marginTop: '-8px'
+                                        },
+                                        children: [
+                                            cantidadModal,
+                                            " × $",
+                                            productoSeleccionado.precio.toLocaleString('es-AR')
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "[project]/components/CatalogoView.tsx",
+                                        lineNumber: 661,
+                                        columnNumber: 17
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 510,
+                                lineNumber: 613,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/CatalogoView.tsx",
-                        lineNumber: 499,
+                        lineNumber: 602,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/CatalogoView.tsx",
-                lineNumber: 497,
+                lineNumber: 600,
+                columnNumber: 9
+            }, this),
+            aviso && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                className: "aviso-carrito",
+                role: "status",
+                children: [
+                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2d$icons$2f$fa$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FaCheck"], {
+                        size: 13,
+                        color: "#34d399"
+                    }, void 0, false, {
+                        fileName: "[project]/components/CatalogoView.tsx",
+                        lineNumber: 674,
+                        columnNumber: 11
+                    }, this),
+                    " ",
+                    aviso
+                ]
+            }, void 0, true, {
+                fileName: "[project]/components/CatalogoView.tsx",
+                lineNumber: 673,
                 columnNumber: 9
             }, this),
             cantidadTotal > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
                 className: "btn-flotante-carrito",
                 onClick: ()=>setMostrarCarrito(true),
+                "aria-label": "Abrir carrito",
                 style: {
                     backgroundColor: azulModerno,
                     position: 'fixed',
@@ -1868,7 +2118,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                         size: 22
                     }, void 0, false, {
                         fileName: "[project]/components/CatalogoView.tsx",
-                        lineNumber: 570,
+                        lineNumber: 686,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1890,26 +2140,27 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                         children: cantidadTotal
                     }, void 0, false, {
                         fileName: "[project]/components/CatalogoView.tsx",
-                        lineNumber: 571,
+                        lineNumber: 687,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/CatalogoView.tsx",
-                lineNumber: 565,
+                lineNumber: 680,
                 columnNumber: 9
             }, this)
         ]
     }, void 0, true, {
         fileName: "[project]/components/CatalogoView.tsx",
-        lineNumber: 317,
+        lineNumber: 384,
         columnNumber: 5
     }, this);
 }
 /* ============================================================
    SUB-COMPONENTE: TARJETA DE PRODUCTO INDIVIDUAL
-   ============================================================ */ function TarjetaProducto({ p, azulModerno, abrirModalProducto, agregarAlCarrito }) {
+   ============================================================ */ function TarjetaProducto({ p, azulModerno, abrirModalProducto, agregar }) {
     const [cantidad, setCantidad] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(1);
+    const tieneVariedades = Array.isArray(p.variedades) && p.variedades.length > 0;
     return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
         className: "card-producto",
         children: [
@@ -1919,15 +2170,16 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                 children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("img", {
                     src: p.img,
                     alt: p.nombre,
-                    className: "img-catalogo"
+                    className: "img-catalogo",
+                    loading: "lazy"
                 }, void 0, false, {
                     fileName: "[project]/components/CatalogoView.tsx",
-                    lineNumber: 590,
+                    lineNumber: 707,
                     columnNumber: 9
                 }, this)
             }, void 0, false, {
                 fileName: "[project]/components/CatalogoView.tsx",
-                lineNumber: 589,
+                lineNumber: 706,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1950,12 +2202,14 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                             display: '-webkit-box',
                             WebkitLineClamp: 2,
                             WebkitBoxOrient: 'vertical',
-                            color: '#1f2937'
+                            color: '#1f2937',
+                            cursor: 'pointer'
                         },
+                        onClick: ()=>abrirModalProducto(p),
                         children: p.nombre
                     }, void 0, false, {
                         fileName: "[project]/components/CatalogoView.tsx",
-                        lineNumber: 593,
+                        lineNumber: 710,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1978,14 +2232,38 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 597,
+                                lineNumber: 714,
                                 columnNumber: 11
                             }, this),
-                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                                style: {
-                                    display: 'flex',
-                                    gap: '8px'
-                                },
+                            tieneVariedades ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Fragment"], {
+                                children: [
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                        style: {
+                                            fontSize: '0.75rem',
+                                            color: '#6b7280',
+                                            fontWeight: 600
+                                        },
+                                        children: [
+                                            p.variedades.length,
+                                            " variedades disponibles"
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "[project]/components/CatalogoView.tsx",
+                                        lineNumber: 720,
+                                        columnNumber: 15
+                                    }, this),
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
+                                        className: "btn-variedad",
+                                        onClick: ()=>abrirModalProducto(p),
+                                        children: "ELEGIR VARIEDAD"
+                                    }, void 0, false, {
+                                        fileName: "[project]/components/CatalogoView.tsx",
+                                        lineNumber: 723,
+                                        columnNumber: 15
+                                    }, this)
+                                ]
+                            }, void 0, true) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                className: "fila-agregar",
                                 children: [
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                         className: "selector-cantidad",
@@ -1995,35 +2273,37 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         children: [
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
                                                 onClick: ()=>setCantidad((c)=>Math.max(1, c - 1)),
+                                                "aria-label": "Quitar uno",
                                                 children: "-"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 603,
-                                                columnNumber: 15
+                                                lineNumber: 730,
+                                                columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                 children: cantidad
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 604,
-                                                columnNumber: 15
+                                                lineNumber: 731,
+                                                columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
-                                                onClick: ()=>setCantidad((c)=>c + 1),
+                                                onClick: ()=>setCantidad((c)=>Math.min(99, c + 1)),
+                                                "aria-label": "Agregar uno",
                                                 children: "+"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 605,
-                                                columnNumber: 15
+                                                lineNumber: 732,
+                                                columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 602,
-                                        columnNumber: 13
+                                        lineNumber: 729,
+                                        columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
-                                        onClick: ()=>agregarAlCarrito(p, cantidad),
+                                        onClick: ()=>agregar(p, cantidad),
                                         style: {
                                             flex: 1,
                                             display: 'flex',
@@ -2044,38 +2324,38 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                                 size: 14
                                             }, void 0, false, {
                                                 fileName: "[project]/components/CatalogoView.tsx",
-                                                lineNumber: 611,
-                                                columnNumber: 15
+                                                lineNumber: 738,
+                                                columnNumber: 17
                                             }, this),
                                             " AGREGAR"
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/CatalogoView.tsx",
-                                        lineNumber: 607,
-                                        columnNumber: 13
+                                        lineNumber: 734,
+                                        columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/CatalogoView.tsx",
-                                lineNumber: 601,
-                                columnNumber: 11
+                                lineNumber: 728,
+                                columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/CatalogoView.tsx",
-                        lineNumber: 596,
+                        lineNumber: 713,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/CatalogoView.tsx",
-                lineNumber: 592,
+                lineNumber: 709,
                 columnNumber: 7
             }, this)
         ]
     }, void 0, true, {
         fileName: "[project]/components/CatalogoView.tsx",
-        lineNumber: 588,
+        lineNumber: 705,
         columnNumber: 5
     }, this);
 }
@@ -3429,12 +3709,14 @@ function DistribuidoraIndiaMendoza() {
             }
             if (data) {
                 const mapeados = data.map((item)=>({
-                        id: item.id,
+                        id: Number(item.id),
                         nombre: item.nombre,
                         precio: Number(item.precio_mayorista || 0),
                         img: item.imagen_url || `https://picsum.photos/seed/${item.id}/300/300`,
                         categoria: String(item.categoria || 'general').toLowerCase().trim(),
-                        descripcion: item.descripcion || 'Producto directo importado de la India.'
+                        subcategoria: item.subcategoria ? String(item.subcategoria).toLowerCase().trim() : undefined,
+                        descripcion: item.descripcion || 'Producto directo importado de la India.',
+                        variedades: Array.isArray(item.variedades) ? item.variedades : []
                     }));
                 setProductosBase(mapeados);
             }
@@ -3481,20 +3763,32 @@ function DistribuidoraIndiaMendoza() {
     }, [
         productosBase
     ]);
-    // --- MANEJO DEL CARRITO ---
-    const agregarAlCarrito = (producto)=>{
+    // --- MANEJO DEL CARRITO (Actualizado para variedades y cantidad) ---
+    const agregarAlCarrito = (p, cantidad = 1, variedad)=>{
+        // Normalizar el producto para asegurar que id es número
+        const producto = {
+            ...p,
+            id: typeof p.id === 'string' ? parseInt(p.id, 10) : p.id
+        };
         setCarrito((prev)=>{
-            const existe = prev.find((item)=>item.producto.id === producto.id);
-            return existe ? prev.map((item)=>item.producto.id === producto.id ? {
-                    ...item,
-                    cantidad: item.cantidad + 1
-                } : item) : [
-                ...prev,
-                {
-                    producto,
-                    cantidad: 1
-                }
-            ];
+            // Buscar si ya existe el mismo producto Y la misma variedad
+            const index = prev.findIndex((item)=>item.producto.id === producto.id && item.variedad?.id === variedad?.id);
+            if (index >= 0) {
+                const nuevoCarrito = [
+                    ...prev
+                ];
+                nuevoCarrito[index].cantidad += cantidad;
+                return nuevoCarrito;
+            } else {
+                return [
+                    ...prev,
+                    {
+                        producto,
+                        cantidad,
+                        variedad
+                    }
+                ];
+            }
         });
         setNotificacion("¡Producto agregado al pedido con éxito!");
     };
@@ -3514,11 +3808,13 @@ function DistribuidoraIndiaMendoza() {
     };
     const totalCarrito = carrito.reduce((acc, item)=>acc + item.producto.precio * item.cantidad, 0);
     const cantidadTotal = carrito.reduce((acc, item)=>acc + item.cantidad, 0);
+    // Mensaje de WhatsApp actualizado para incluir las variedades
     const finalizarCompraWhatsApp = ()=>{
         if (carrito.length === 0) return;
         let mensaje = `✨ *NUEVO PEDIDO - DISTRIBUIDORA INDIA MENDOZA* ✨\n\n`;
         carrito.forEach((item)=>{
-            mensaje += `- ${item.cantidad}x ${item.producto.nombre} ($${(item.producto.precio * item.cantidad).toLocaleString('es-AR')})\n`;
+            const nombreVariedad = item.variedad ? ` (${item.variedad.nombre})` : '';
+            mensaje += `- ${item.cantidad}x ${item.producto.nombre}${nombreVariedad} ($${(item.producto.precio * item.cantidad).toLocaleString('es-AR')})\n`;
         });
         mensaje += `\n*Total estimado: $${totalCarrito.toLocaleString('es-AR')}*\n\n`;
         if (metodoEnvio === 'envio') {
@@ -3568,7 +3864,7 @@ function DistribuidoraIndiaMendoza() {
       `
             }, void 0, false, {
                 fileName: "[project]/app/page.tsx",
-                lineNumber: 184,
+                lineNumber: 217,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3585,7 +3881,7 @@ function DistribuidoraIndiaMendoza() {
                         azulModerno: colorPrincipal
                     }, void 0, false, {
                         fileName: "[project]/app/page.tsx",
-                        lineNumber: 211,
+                        lineNumber: 244,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3619,12 +3915,12 @@ function DistribuidoraIndiaMendoza() {
                                                     },
                                                     children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2d$icons$2f$fa$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FaStar"], {}, void 0, false, {
                                                         fileName: "[project]/app/page.tsx",
-                                                        lineNumber: 238,
+                                                        lineNumber: 271,
                                                         columnNumber: 81
                                                     }, this)
                                                 }, void 0, false, {
                                                     fileName: "[project]/app/page.tsx",
-                                                    lineNumber: 238,
+                                                    lineNumber: 271,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("img", {
@@ -3639,7 +3935,7 @@ function DistribuidoraIndiaMendoza() {
                                                     }
                                                 }, void 0, false, {
                                                     fileName: "[project]/app/page.tsx",
-                                                    lineNumber: 239,
+                                                    lineNumber: 272,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3661,29 +3957,29 @@ function DistribuidoraIndiaMendoza() {
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/app/page.tsx",
-                                                            lineNumber: 241,
+                                                            lineNumber: 274,
                                                             columnNumber: 34
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/app/page.tsx",
-                                                    lineNumber: 240,
+                                                    lineNumber: 273,
                                                     columnNumber: 21
                                                 }, this)
                                             ]
                                         }, `marquee-${p.id}-${index}`, true, {
                                             fileName: "[project]/app/page.tsx",
-                                            lineNumber: 233,
+                                            lineNumber: 266,
                                             columnNumber: 19
                                         }, this))
                                 }, void 0, false, {
                                     fileName: "[project]/app/page.tsx",
-                                    lineNumber: 231,
+                                    lineNumber: 264,
                                     columnNumber: 15
                                 }, this)
                             }, void 0, false, {
                                 fileName: "[project]/app/page.tsx",
-                                lineNumber: 222,
+                                lineNumber: 255,
                                 columnNumber: 13
                             }, this),
                             vista === 'inicio' ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3716,7 +4012,7 @@ function DistribuidoraIndiaMendoza() {
                                                     }
                                                 }, img, false, {
                                                     fileName: "[project]/app/page.tsx",
-                                                    lineNumber: 265,
+                                                    lineNumber: 298,
                                                     columnNumber: 19
                                                 }, this)),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3731,7 +4027,7 @@ function DistribuidoraIndiaMendoza() {
                                                 }
                                             }, void 0, false, {
                                                 fileName: "[project]/app/page.tsx",
-                                                lineNumber: 284,
+                                                lineNumber: 317,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3760,7 +4056,7 @@ function DistribuidoraIndiaMendoza() {
                                                         children: "Descubrí Nuestros Productos"
                                                     }, void 0, false, {
                                                         fileName: "[project]/app/page.tsx",
-                                                        lineNumber: 296,
+                                                        lineNumber: 329,
                                                         columnNumber: 19
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h1", {
@@ -3781,13 +4077,13 @@ function DistribuidoraIndiaMendoza() {
                                                                 children: "Mendoza"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/app/page.tsx",
-                                                                lineNumber: 321,
+                                                                lineNumber: 354,
                                                                 columnNumber: 38
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/app/page.tsx",
-                                                        lineNumber: 313,
+                                                        lineNumber: 346,
                                                         columnNumber: 19
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3801,7 +4097,7 @@ function DistribuidoraIndiaMendoza() {
                                                         children: "Mayoristas y Minoristas. El catálogo más completo de Aromanza, Sagrada Madre e Iluminarte con envíos a todo Cuyo y el país."
                                                     }, void 0, false, {
                                                         fileName: "[project]/app/page.tsx",
-                                                        lineNumber: 324,
+                                                        lineNumber: 357,
                                                         columnNumber: 19
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3830,7 +4126,7 @@ function DistribuidoraIndiaMendoza() {
                                                                 children: "Ver Catálogo Completo"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/app/page.tsx",
-                                                                lineNumber: 335,
+                                                                lineNumber: 368,
                                                                 columnNumber: 21
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("a", {
@@ -3860,25 +4156,25 @@ function DistribuidoraIndiaMendoza() {
                                                                 children: "Consulta Mayorista"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/app/page.tsx",
-                                                                lineNumber: 353,
+                                                                lineNumber: 386,
                                                                 columnNumber: 21
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/app/page.tsx",
-                                                        lineNumber: 334,
+                                                        lineNumber: 367,
                                                         columnNumber: 19
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/app/page.tsx",
-                                                lineNumber: 295,
+                                                lineNumber: 328,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/app/page.tsx",
-                                        lineNumber: 252,
+                                        lineNumber: 285,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
@@ -3912,7 +4208,7 @@ function DistribuidoraIndiaMendoza() {
                                                             }
                                                         }, void 0, false, {
                                                             fileName: "[project]/app/page.tsx",
-                                                            lineNumber: 383,
+                                                            lineNumber: 416,
                                                             columnNumber: 21
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h3", {
@@ -3925,7 +4221,7 @@ function DistribuidoraIndiaMendoza() {
                                                             children: "Envíos a Todo el País"
                                                         }, void 0, false, {
                                                             fileName: "[project]/app/page.tsx",
-                                                            lineNumber: 384,
+                                                            lineNumber: 417,
                                                             columnNumber: 21
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3936,13 +4232,13 @@ function DistribuidoraIndiaMendoza() {
                                                             children: "Despachos seguros desde Mendoza hacia toda la región."
                                                         }, void 0, false, {
                                                             fileName: "[project]/app/page.tsx",
-                                                            lineNumber: 385,
+                                                            lineNumber: 418,
                                                             columnNumber: 21
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/app/page.tsx",
-                                                    lineNumber: 382,
+                                                    lineNumber: 415,
                                                     columnNumber: 19
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3963,7 +4259,7 @@ function DistribuidoraIndiaMendoza() {
                                                             }
                                                         }, void 0, false, {
                                                             fileName: "[project]/app/page.tsx",
-                                                            lineNumber: 388,
+                                                            lineNumber: 421,
                                                             columnNumber: 21
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h3", {
@@ -3976,7 +4272,7 @@ function DistribuidoraIndiaMendoza() {
                                                             children: "Venta Mayorista"
                                                         }, void 0, false, {
                                                             fileName: "[project]/app/page.tsx",
-                                                            lineNumber: 389,
+                                                            lineNumber: 422,
                                                             columnNumber: 21
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3987,13 +4283,13 @@ function DistribuidoraIndiaMendoza() {
                                                             children: "Precios especiales para comercios, revendedores y feriantes."
                                                         }, void 0, false, {
                                                             fileName: "[project]/app/page.tsx",
-                                                            lineNumber: 390,
+                                                            lineNumber: 423,
                                                             columnNumber: 21
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/app/page.tsx",
-                                                    lineNumber: 387,
+                                                    lineNumber: 420,
                                                     columnNumber: 19
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4014,7 +4310,7 @@ function DistribuidoraIndiaMendoza() {
                                                             }
                                                         }, void 0, false, {
                                                             fileName: "[project]/app/page.tsx",
-                                                            lineNumber: 393,
+                                                            lineNumber: 426,
                                                             columnNumber: 21
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h3", {
@@ -4027,7 +4323,7 @@ function DistribuidoraIndiaMendoza() {
                                                             children: "Calidad Original"
                                                         }, void 0, false, {
                                                             fileName: "[project]/app/page.tsx",
-                                                            lineNumber: 394,
+                                                            lineNumber: 427,
                                                             columnNumber: 21
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -4038,30 +4334,30 @@ function DistribuidoraIndiaMendoza() {
                                                             children: "Seleccionamos personalmente cada artículo importado."
                                                         }, void 0, false, {
                                                             fileName: "[project]/app/page.tsx",
-                                                            lineNumber: 395,
+                                                            lineNumber: 428,
                                                             columnNumber: 21
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/app/page.tsx",
-                                                    lineNumber: 392,
+                                                    lineNumber: 425,
                                                     columnNumber: 19
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/app/page.tsx",
-                                            lineNumber: 381,
+                                            lineNumber: 414,
                                             columnNumber: 17
                                         }, this)
                                     }, void 0, false, {
                                         fileName: "[project]/app/page.tsx",
-                                        lineNumber: 380,
+                                        lineNumber: 413,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/app/page.tsx",
-                                lineNumber: 250,
+                                lineNumber: 283,
                                 columnNumber: 13
                             }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$CatalogoView$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["default"], {
                                 cantidadTotal: cantidadTotal,
@@ -4079,7 +4375,7 @@ function DistribuidoraIndiaMendoza() {
                                 azulModerno: colorPrincipal
                             }, void 0, false, {
                                 fileName: "[project]/app/page.tsx",
-                                lineNumber: 401,
+                                lineNumber: 434,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
@@ -4119,13 +4415,13 @@ function DistribuidoraIndiaMendoza() {
                                                             children: "Mendoza"
                                                         }, void 0, false, {
                                                             fileName: "[project]/app/page.tsx",
-                                                            lineNumber: 422,
+                                                            lineNumber: 455,
                                                             columnNumber: 32
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/app/page.tsx",
-                                                    lineNumber: 421,
+                                                    lineNumber: 454,
                                                     columnNumber: 17
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -4143,14 +4439,14 @@ function DistribuidoraIndiaMendoza() {
                                                             size: 20
                                                         }, void 0, false, {
                                                             fileName: "[project]/app/page.tsx",
-                                                            lineNumber: 425,
+                                                            lineNumber: 458,
                                                             columnNumber: 19
                                                         }, this),
                                                         " Catamarca 44, Ciudad, Mendoza"
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/app/page.tsx",
-                                                    lineNumber: 424,
+                                                    lineNumber: 457,
                                                     columnNumber: 17
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -4168,14 +4464,14 @@ function DistribuidoraIndiaMendoza() {
                                                             size: 20
                                                         }, void 0, false, {
                                                             fileName: "[project]/app/page.tsx",
-                                                            lineNumber: 428,
+                                                            lineNumber: 461,
                                                             columnNumber: 19
                                                         }, this),
                                                         " Lunes a Viernes: 09:00 a 19:00 hs"
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/app/page.tsx",
-                                                    lineNumber: 427,
+                                                    lineNumber: 460,
                                                     columnNumber: 17
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -4193,20 +4489,20 @@ function DistribuidoraIndiaMendoza() {
                                                             size: 20
                                                         }, void 0, false, {
                                                             fileName: "[project]/app/page.tsx",
-                                                            lineNumber: 431,
+                                                            lineNumber: 464,
                                                             columnNumber: 19
                                                         }, this),
                                                         " Atención comercial personalizada"
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/app/page.tsx",
-                                                    lineNumber: 430,
+                                                    lineNumber: 463,
                                                     columnNumber: 17
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/app/page.tsx",
-                                            lineNumber: 420,
+                                            lineNumber: 453,
                                             columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4229,28 +4525,28 @@ function DistribuidoraIndiaMendoza() {
                                                 title: "Ubicación Distribuidora India"
                                             }, void 0, false, {
                                                 fileName: "[project]/app/page.tsx",
-                                                lineNumber: 435,
+                                                lineNumber: 468,
                                                 columnNumber: 17
                                             }, this)
                                         }, void 0, false, {
                                             fileName: "[project]/app/page.tsx",
-                                            lineNumber: 434,
+                                            lineNumber: 467,
                                             columnNumber: 15
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/app/page.tsx",
-                                    lineNumber: 419,
+                                    lineNumber: 452,
                                     columnNumber: 13
                                 }, this)
                             }, void 0, false, {
                                 fileName: "[project]/app/page.tsx",
-                                lineNumber: 418,
+                                lineNumber: 451,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$WhatsAppChat$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["default"], {}, void 0, false, {
                                 fileName: "[project]/app/page.tsx",
-                                lineNumber: 440,
+                                lineNumber: 473,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("footer", {
@@ -4264,19 +4560,19 @@ function DistribuidoraIndiaMendoza() {
                                 children: "© 2026 Distribuidora de Productos de la India - Mendoza, Argentina. Todos los derechos reservados."
                             }, void 0, false, {
                                 fileName: "[project]/app/page.tsx",
-                                lineNumber: 441,
+                                lineNumber: 474,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/app/page.tsx",
-                        lineNumber: 219,
+                        lineNumber: 252,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/app/page.tsx",
-                lineNumber: 210,
+                lineNumber: 243,
                 columnNumber: 7
             }, this),
             mostrarCarrito && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$CartSidebar$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["default"], {
@@ -4292,7 +4588,7 @@ function DistribuidoraIndiaMendoza() {
                 setDireccion: setDireccion
             }, void 0, false, {
                 fileName: "[project]/app/page.tsx",
-                lineNumber: 448,
+                lineNumber: 481,
                 columnNumber: 9
             }, this),
             notificacion && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4319,7 +4615,7 @@ function DistribuidoraIndiaMendoza() {
                         size: 20
                     }, void 0, false, {
                         fileName: "[project]/app/page.tsx",
-                        lineNumber: 464,
+                        lineNumber: 497,
                         columnNumber: 11
                     }, this),
                     " ",
@@ -4327,13 +4623,13 @@ function DistribuidoraIndiaMendoza() {
                 ]
             }, void 0, true, {
                 fileName: "[project]/app/page.tsx",
-                lineNumber: 463,
+                lineNumber: 496,
                 columnNumber: 9
             }, this)
         ]
     }, void 0, true, {
         fileName: "[project]/app/page.tsx",
-        lineNumber: 182,
+        lineNumber: 215,
         columnNumber: 5
     }, this);
 }

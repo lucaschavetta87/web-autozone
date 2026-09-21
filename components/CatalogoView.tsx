@@ -1,6 +1,6 @@
 "use client";
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { FaShoppingCart, FaTimes, FaFilter } from 'react-icons/fa';
+import { FaShoppingCart, FaTimes, FaFilter, FaCheck } from 'react-icons/fa';
 import { supabase } from '../lib/supabase'; // Importación de supabase para leer las categorías
 
 interface Variedad {
@@ -20,6 +20,8 @@ interface Producto {
   ventas?: number;
   variedades?: Variedad[];
 }
+
+type Orden = 'carpeta' | 'novedades' | 'mas_vendidos' | 'menor_precio' | 'mayor_precio';
 
 interface CatalogoViewProps {
   productosFiltrados: Producto[];
@@ -80,6 +82,8 @@ const CATEGORIAS_DEFAULT = [
 const SIN_SUB = '__sin__';
 
 const capitalizar = (t: string) => t.replace(/\S+/g, (w) => w.charAt(0).toUpperCase() + w.slice(1));
+const cmpTexto = (a: any, b: any) =>
+  String(a || '').localeCompare(String(b || ''), 'es', { numeric: true, sensitivity: 'base' });
 
 export default function CatalogoView({ 
   productosFiltrados, productosPaginados, busquedaTermino, setBusquedaTermino, 
@@ -92,13 +96,17 @@ export default function CatalogoView({
   const [variedadModal, setVariedadModal] = useState<Variedad | null>(null);
 
   const [subcategoriaActiva, setSubcategoriaActiva] = useState<string>('todos');
-  const [ordenFiltro, setOrdenFiltro] = useState<'novedades' | 'mas_vendidos' | 'menor_precio' | 'mayor_precio'>('novedades');
+  const [ordenFiltro, setOrdenFiltro] = useState<Orden>('carpeta');
 
   // Estados para lectura de Base de Datos y UI del Acordeón
   const [categorias, setCategorias] = useState<{ id: string; label: string }[]>(CATEGORIAS_DEFAULT);
   const [subcategoriasDB, setSubcategoriasDB] = useState<{ id: any; categoria: string; nombre: string }[]>([]);
   const [abiertas, setAbiertas] = useState<Record<string, boolean>>({});
   const [mostrarOtras, setMostrarOtras] = useState(false);
+
+  // Aviso "agregado al carrito"
+  const [aviso, setAviso] = useState('');
+  const avisoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // MARCAS PRINCIPALES (Banners de arriba intactos)
   const marcasPrincipales = [
@@ -134,6 +142,13 @@ export default function CatalogoView({
     cargarDatos();
   }, []);
 
+  useEffect(() => {
+    if (!productoSeleccionado) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setProductoSeleccionado(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [productoSeleccionado]);
+
   /* =========================================================
      2. LÓGICA DE ORGANIZACIÓN DE CARPETAS (Igual a GestionStock)
      ========================================================= */
@@ -160,8 +175,18 @@ export default function CatalogoView({
   
   const principalesFinal = CATEGORIAS_PRINCIPALES.map(p => principales.find((c: any) => String(c.id).toLowerCase() === p.id) || p);
   
-  const otras = categorias.filter((c: any) => !IDS_PRINCIPALES.includes(String(c.id).toLowerCase()))
-    .sort((a: any, b: any) => String(a.label).localeCompare(String(b.label)));
+  // En la web solo se muestran las "otras categorías" que tienen productos (incluye las que
+  // existen en los productos pero no están en la tabla de categorías)
+  const otras = useMemo(() => {
+    const idsTabla = new Set(categorias.map(c => String(c.id).toLowerCase()));
+    const deTabla = categorias.filter((c: any) => !IDS_PRINCIPALES.includes(String(c.id).toLowerCase()));
+    const derivadas = Object.keys(conteosGlobales)
+      .filter(id => !idsTabla.has(id) && !IDS_PRINCIPALES.includes(id))
+      .map(id => ({ id, label: capitalizar(id.replace(/_/g, ' ')) }));
+    return [...deTabla, ...derivadas]
+      .filter(c => (conteosGlobales[String(c.id).toLowerCase()]?.total || 0) > 0)
+      .sort((a: any, b: any) => cmpTexto(a.label, b.label));
+  }, [categorias, conteosGlobales]);
 
   const subsDe = (catId: string) => {
     const mapa = new Map<string, string>();
@@ -176,7 +201,7 @@ export default function CatalogoView({
 
     return Array.from(mapa.entries())
       .map(([key, label]) => ({ key, label, count: conteosGlobales[catId]?.subs[key] || 0 }))
-      .sort((a, b) => a.label.localeCompare(b.label));
+      .sort((a, b) => cmpTexto(a.label, b.label));
   };
 
   /* =========================================================
@@ -188,11 +213,16 @@ export default function CatalogoView({
       : productosFiltrados.filter(p => p.categoria?.toLowerCase() === categoriaActiva.toLowerCase());
   }, [productosFiltrados, categoriaActiva]);
 
-  // Si hay subcategorías en la categoría activa (solo para las tarjetas visuales grandes)
+  // Tarjetas visuales grandes: solo subcategorías con productos, con foto de un producto como respaldo
   const subcategoriasVisualesConConteo = useMemo(() => {
     if (categoriaActiva === 'todos') return [];
-    return subsDe(categoriaActiva).filter(s => s.count > 0);
-  }, [conteosGlobales, categoriaActiva, subcategoriasDB]);
+    return subsDe(categoriaActiva)
+      .filter(s => s.count > 0)
+      .map(s => ({
+        ...s,
+        imagen: productosDeCategoria.find(p => (p.subcategoria || '').trim().toLowerCase() === s.key && p.img)?.img || ''
+      }));
+  }, [conteosGlobales, categoriaActiva, subcategoriasDB, productosDeCategoria]);
 
   const productosFinales = useMemo(() => {
     let filtrados = subcategoriaActiva === 'todos' 
@@ -207,14 +237,47 @@ export default function CatalogoView({
       if (ordenFiltro === 'mas_vendidos') return (b.ventas || 0) - (a.ventas || 0);
       if (ordenFiltro === 'menor_precio') return a.precio - b.precio;
       if (ordenFiltro === 'mayor_precio') return b.precio - a.precio;
-      return 0; // novedades
+      if (ordenFiltro === 'novedades') return (Number(b.id) || 0) - (Number(a.id) || 0);
+      // Por defecto: en el orden de las carpetas (marca > subcategoría > nombre). Sin subcategoría al final.
+      const catCmp = cmpTexto(a.categoria, b.categoria);
+      if (catCmp !== 0) return catCmp;
+      const sinA = (a.subcategoria || '').trim() ? 0 : 1;
+      const sinB = (b.subcategoria || '').trim() ? 0 : 1;
+      if (sinA !== sinB) return sinA - sinB;
+      return cmpTexto(a.subcategoria, b.subcategoria) || cmpTexto(a.nombre, b.nombre);
     });
   }, [productosDeCategoria, subcategoriaActiva, categoriaActiva, ordenFiltro]);
+
+  // Dentro de una marca, en orden "por categoría", se muestran secciones por subcategoría
+  const grupos = useMemo(() => {
+    if (!(ordenFiltro === 'carpeta' && categoriaActiva !== 'todos' && subcategoriaActiva === 'todos')) return null;
+    const etiquetas = new Map(subsDe(categoriaActiva).map(s => [s.key, s.label]));
+    const m = new Map<string, Producto[]>();
+    productosFinales.forEach(p => {
+      const k = (p.subcategoria || '').trim().toLowerCase() || SIN_SUB;
+      if (!m.has(k)) m.set(k, []);
+      m.get(k)!.push(p);
+    });
+    if (m.size < 2) return null;
+    return Array.from(m.entries()).map(([k, items]) => ({
+      key: k,
+      titulo: k === SIN_SUB ? 'Otros productos' : (etiquetas.get(k) || capitalizar(k)),
+      items
+    }));
+  }, [productosFinales, ordenFiltro, categoriaActiva, subcategoriaActiva, subcategoriasDB]);
 
   const abrirModalProducto = (p: Producto) => {
     setProductoSeleccionado(p);
     setCantidadModal(1);
     setVariedadModal(p.variedades && p.variedades.length > 0 ? p.variedades[0] : null);
+  };
+
+  // Agrega al carrito y muestra un aviso breve
+  const agregar = (p: Producto, cantidad: number, variedad?: Variedad | null) => {
+    agregarAlCarrito(p, cantidad, variedad ?? null);
+    setAviso(`${cantidad} × ${p.nombre}${variedad ? ` (${variedad.nombre})` : ''} agregado al carrito`);
+    if (avisoTimer.current) clearTimeout(avisoTimer.current);
+    avisoTimer.current = setTimeout(() => setAviso(''), 2200);
   };
 
   /* =========================================================
@@ -252,7 +315,8 @@ export default function CatalogoView({
     const info = conteosGlobales[catId] || { total: 0, subs: {}, sin: 0 };
     const estaAbierta = abiertas[catId];
     const esCatActiva = categoriaActiva === catId && subcategoriaActiva === 'todos';
-    const subcarpetas = subsDe(catId);
+    // En la web no se muestran carpetas vacías
+    const subcarpetas = subsDe(catId).filter(s => s.count > 0);
 
     return (
       <div key={catId}>
@@ -263,7 +327,7 @@ export default function CatalogoView({
           onMouseLeave={(e) => { if (!esCatActiva) e.currentTarget.style.backgroundColor = 'transparent'; }}
         >
           {/* Flecha para abrir subcategorías */}
-          <span onClick={(e) => toggleCarpeta(catId, e)} style={{ width: '16px', display: 'flex', justifyContent: 'center', color: '#9ca3af', fontSize: '0.7rem' }}>
+          <span onClick={(e) => toggleCarpeta(catId, e)} style={{ width: '16px', display: 'flex', justifyContent: 'center', color: '#9ca3af', fontSize: '0.7rem', visibility: subcarpetas.length > 0 ? 'visible' : 'hidden' }}>
             {estaAbierta ? '▼' : '▶'}
           </span>
 
@@ -275,7 +339,7 @@ export default function CatalogoView({
           {info.total > 0 && <span style={{ marginLeft: 'auto', fontSize: '0.75rem', color: '#9ca3af', fontWeight: 700 }}>{info.total}</span>}
         </div>
         
-        {estaAbierta && (
+        {estaAbierta && subcarpetas.length > 0 && (
           <div style={{ marginLeft: '24px', borderLeft: '2px solid #f3f4f6', paddingLeft: '12px', marginTop: '4px', marginBottom: '10px', display: 'flex', flexDirection: 'column' }}>
             {subcarpetas.map((sub) => {
               const esSubActiva = categoriaActiva === catId && subcategoriaActiva === sub.key;
@@ -292,18 +356,18 @@ export default function CatalogoView({
                   
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sub.label}</span>
                   
-                  {sub.count > 0 && <span style={{ marginLeft: 'auto', fontSize: '0.75rem', color: '#9ca3af', fontWeight: 700 }}>{sub.count}</span>}
+                  <span style={{ marginLeft: 'auto', fontSize: '0.75rem', color: '#9ca3af', fontWeight: 700 }}>{sub.count}</span>
                 </div>
               )
             })}
             
-            {info.sin > 0 && subcarpetas.length > 0 && (
+            {info.sin > 0 && (
               <div 
                 style={{ ...baseFila(categoriaActiva === catId && subcategoriaActiva === SIN_SUB), fontSize: '0.86rem', padding: '8px 12px', fontStyle: 'italic' }} 
                 onClick={() => manejarSeleccionSubcategoria(catId, SIN_SUB)}
               >
                 <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: (categoriaActiva === catId && subcategoriaActiva === SIN_SUB) ? azulModerno : 'transparent', border: (categoriaActiva === catId && subcategoriaActiva === SIN_SUB) ? 'none' : '1px solid #cbd5e1', flexShrink: 0 }} />
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Sin subcategoría</span>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Otros</span>
                 <span style={{ marginLeft: 'auto', fontSize: '0.75rem', color: '#9ca3af', fontWeight: 700 }}>{info.sin}</span>
               </div>
             )}
@@ -312,6 +376,9 @@ export default function CatalogoView({
       </div>
     )
   };
+
+  const nombreCategoriaActiva = categoriaActiva === 'todos' ? '' : capitalizar(categoriaActiva.replace(/_/g, ' '));
+  const etiquetaCategoriaActiva = categorias.find(c => String(c.id).toLowerCase() === categoriaActiva.toLowerCase())?.label || nombreCategoriaActiva;
 
   return (
     <section style={{ padding: '40px 4% 100px', maxWidth: '1300px', margin: '0 auto' }}>
@@ -325,7 +392,7 @@ export default function CatalogoView({
         .card-marca.activa { border-color: ${azulModerno}; box-shadow: 0 0 0 2px ${azulModerno}40; }
 
         .layout-catalogo { display: flex; gap: 35px; align-items: flex-start; }
-        .sidebar-filtros { width: 300px; flex-shrink: 0; background: #fff; padding: 25px 20px; border-radius: 20px; border: 1px solid #f3f4f6; box-shadow: 0 4px 15px rgba(0,0,0,0.03); position: sticky; top: 100px; max-height: calc(100vh - 120px); overflow-y: auto; }
+        .sidebar-filtros { width: 300px; flex-shrink: 0; background: #fff; padding: 25px 20px; border-radius: 20px; border: 1px solid #f3f4f6; box-shadow: 0 4px 15px rgba(0,0,0,0.03); position: sticky; top: 100px; max-height: calc(100vh - 120px); overflow-y: auto; box-sizing: border-box; }
         
         .sidebar-filtros::-webkit-scrollbar { width: 6px; }
         .sidebar-filtros::-webkit-scrollbar-track { background: transparent; }
@@ -336,8 +403,12 @@ export default function CatalogoView({
         .select-orden { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #e5e7eb; background: #f9fafb; color: #374151; font-size: 0.9rem; outline: none; margin-bottom: 25px; cursor: pointer; }
         .select-orden:focus { border-color: ${azulModerno}; }
 
-        .buscador-sidebar { width: 100%; padding: 14px 20px; border-radius: 12px; border: 1px solid #e5e7eb; background: #f9fafb; color: #1f2937; font-size: 0.95rem; outline: none; transition: border 0.3s; margin-bottom: 25px; }
+        .buscador-sidebar { width: 100%; box-sizing: border-box; padding: 14px 20px; border-radius: 12px; border: 1px solid #e5e7eb; background: #f9fafb; color: #1f2937; font-size: 0.95rem; outline: none; transition: border 0.3s; margin-bottom: 25px; }
         .buscador-sidebar:focus { border-color: ${azulModerno}; background: #fff; box-shadow: 0 0 0 3px ${azulModerno}20; }
+
+        .migas { margin-bottom: 20px; font-size: 0.9rem; color: #6b7280; font-weight: 600; text-transform: uppercase; }
+        .migas button { background: none; border: none; padding: 0; font: inherit; color: inherit; text-transform: inherit; cursor: pointer; }
+        .migas button:hover { color: ${azulModerno}; }
 
         .grid-subcategorias-visual { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; margin-bottom: 40px; }
         .card-subcat-visual { position: relative; height: 220px; border-radius: 16px; overflow: hidden; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.06); display: flex; align-items: flex-end; border: 1px solid #eaeaea; transition: transform 0.3s ease; }
@@ -346,11 +417,20 @@ export default function CatalogoView({
         .card-subcat-visual:hover img { transform: scale(1.08); }
         .titulo-subcat-visual { position: relative; z-index: 2; width: 100%; background: rgba(255,255,255,0.96); padding: 14px 12px; text-align: center; border-top: 1px solid #eaeaea; }
 
-        .grid-productos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 25px; }
+        .cabecera-grupo { display: flex; align-items: baseline; gap: 10px; margin: 8px 0 16px; padding-bottom: 8px; border-bottom: 2px solid ${azulModerno}22; }
+        .cabecera-grupo h3 { margin: 0; font-size: 1.05rem; font-weight: 900; color: #1f2937; text-transform: uppercase; }
+        .cabecera-grupo span { font-size: 0.8rem; color: #6b7280; font-weight: 600; }
+        .grupo-productos { margin-bottom: 36px; }
+
+        .grid-productos { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 25px; }
         .card-producto { background-color: #fff; border-radius: 16px; overflow: hidden; border: 1px solid #f3f4f6; display: flex; flex-direction: column; justify-content: space-between; transition: all 0.3s ease; box-shadow: 0 4px 10px rgba(0,0,0,0.02); }
         .card-producto:hover { box-shadow: 0 10px 25px rgba(0,0,0,0.08); transform: translateY(-4px); }
         .img-contenedor-mobile { width: 100%; height: 200px; overflow: hidden; cursor: pointer; background: #f9fafb; display: flex; align-items: center; justify-content: center; }
         .img-catalogo { width: 100%; height: 100%; object-fit: contain; padding: 10px; }
+
+        .fila-agregar { display: flex; gap: 8px; }
+        .btn-variedad { width: 100%; height: 38px; border-radius: 10px; border: none; background-color: ${azulModerno}; color: #fff; font-weight: 800; cursor: pointer; font-size: 0.8rem; letter-spacing: 0.03em; }
+        .btn-variedad:hover { filter: brightness(1.08); }
 
         .selector-cantidad { display: flex; align-items: center; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden; background: #fff; height: 42px; flex-shrink: 0; }
         .selector-cantidad button { background: #f9fafb; border: none; width: 36px; height: 100%; display: flex; align-items: center; justify-content: center; cursor: pointer; font-weight: bold; color: #4b5563; transition: background 0.2s; font-size: 1.1rem; }
@@ -360,10 +440,15 @@ export default function CatalogoView({
         .chip-variedad { padding: 6px 14px; border-radius: 999px; border: 1px solid #e5e7eb; font-size: 0.8rem; font-weight: 700; cursor: pointer; transition: all 0.2s; color: #4b5563; background: #fff; }
         .chip-variedad.activa { border-color: ${azulModerno}; background: ${azulModerno}; color: #fff; }
 
+        .aviso-carrito { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); background: #111827; color: #fff; padding: 12px 20px; border-radius: 999px; font-size: 0.88rem; font-weight: 600; display: flex; align-items: center; gap: 10px; z-index: 6000; box-shadow: 0 10px 30px rgba(0,0,0,0.25); max-width: 90vw; }
+
         @media (max-width: 860px) {
           .layout-catalogo { flex-direction: column; }
           .sidebar-filtros { width: 100%; position: relative; top: 0; margin-bottom: 20px; max-height: none; }
           .grid-subcategorias-visual { grid-template-columns: repeat(2, 1fr); }
+          .grid-productos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+          .fila-agregar { flex-direction: column; }
+          .fila-agregar .selector-cantidad { align-self: center; }
         }
       `}</style>
 
@@ -397,9 +482,10 @@ export default function CatalogoView({
           <input 
             type="text" 
             className="buscador-sidebar"
-            placeholder={`🔍 Buscar en ${categoriaActiva === 'todos' ? 'todo' : capitalizar(categoriaActiva.replace(/_/g, ' '))}...`}
+            placeholder={`🔍 Buscar en ${categoriaActiva === 'todos' ? 'todo' : etiquetaCategoriaActiva}...`}
             value={busquedaTermino}
             onChange={(e) => setBusquedaTermino(e.target.value)}
+            aria-label="Buscar productos"
           />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '15px', color: '#1f2937' }}>
@@ -410,8 +496,9 @@ export default function CatalogoView({
           <select 
             className="select-orden" 
             value={ordenFiltro} 
-            onChange={(e) => setOrdenFiltro(e.target.value as any)}
+            onChange={(e) => setOrdenFiltro(e.target.value as Orden)}
           >
+            <option value="carpeta">Por categoría</option>
             <option value="novedades">Novedades</option>
             <option value="mas_vendidos">Más Vendidos</option>
             <option value="menor_precio">Menor Precio</option>
@@ -452,16 +539,18 @@ export default function CatalogoView({
         {/* --- CONTENIDO PRINCIPAL --- */}
         <main className="main-productos">
           
-          <div style={{ marginBottom: '20px', fontSize: '0.9rem', color: '#6b7280', fontWeight: '600', textTransform: 'uppercase' }}>
-            Inicio » Productos {categoriaActiva !== 'todos' && `» ${capitalizar(categoriaActiva.replace(/_/g, ' '))}`} {subcategoriaActiva !== 'todos' && subcategoriaActiva !== SIN_SUB && `» ${capitalizar(subcategoriaActiva)}`}
-          </div>
+          <nav className="migas">
+            <button onClick={() => manejarSeleccionCategoria('todos')}>Inicio</button> » <button onClick={() => manejarSeleccionCategoria('todos')}>Productos</button>
+            {categoriaActiva !== 'todos' && <> » <button onClick={() => manejarSeleccionCategoria(categoriaActiva)}>{etiquetaCategoriaActiva}</button></>}
+            {subcategoriaActiva !== 'todos' && subcategoriaActiva !== SIN_SUB && <> » <span>{capitalizar(subcategoriaActiva)}</span></>}
+          </nav>
 
           {/* TARJETAS VISUALES DE SUBCATEGORÍAS */}
           {categoriaActiva !== 'todos' && subcategoriaActiva === 'todos' && subcategoriasVisualesConConteo.length > 0 && (
             <div className="grid-subcategorias-visual">
               {subcategoriasVisualesConConteo.map(sub => (
                 <div key={`visual-${sub.key}`} className="card-subcat-visual" onClick={() => manejarSeleccionSubcategoria(categoriaActiva, sub.key)}>
-                  <img src={imagenesSubcategorias[sub.key] || '/imagenes/banner.jpg'} alt={sub.label} />
+                  <img src={imagenesSubcategorias[sub.key] || sub.imagen || '/imagenes/banner.jpg'} alt={sub.label} loading="lazy" />
                   <div className="titulo-subcat-visual">
                     <h4 style={{ margin: 0, fontSize: '0.9rem', fontWeight: '800', color: '#1f2937', textTransform: 'uppercase' }}>{sub.label}</h4>
                     <span style={{ fontSize: '0.75rem', color: azulModerno, fontWeight: '700' }}>{sub.count} PRODUCTOS</span>
@@ -471,21 +560,35 @@ export default function CatalogoView({
             </div>
           )}
 
-          {/* MENSAJE O GRID DE PRODUCTOS INMEDIATO */}
+          {productosFinales.length > 0 && (
+            <div style={{ marginBottom: '16px', fontSize: '0.85rem', color: '#6b7280' }}>
+              Mostrando {productosFinales.length} {productosFinales.length === 1 ? 'resultado' : 'resultados'}
+            </div>
+          )}
+
+          {/* MENSAJE O GRID DE PRODUCTOS */}
           {productosFinales.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '60px 20px', color: '#6b7280', fontSize: '1rem', border: '1px dashed #d1d5db', borderRadius: '20px' }}>
               No se encontraron artículos con estos filtros.
             </div>
+          ) : grupos ? (
+            grupos.map(g => (
+              <div key={g.key} className="grupo-productos">
+                <div className="cabecera-grupo">
+                  <h3>{g.titulo}</h3>
+                  <span>{g.items.length} {g.items.length === 1 ? 'producto' : 'productos'}</span>
+                </div>
+                <div className="grid-productos">
+                  {g.items.map((p) => (
+                    <TarjetaProducto key={p.id} p={p} azulModerno={azulModerno} abrirModalProducto={abrirModalProducto} agregar={agregar} />
+                  ))}
+                </div>
+              </div>
+            ))
           ) : (
             <div className="grid-productos">
               {productosFinales.map((p) => (
-                <TarjetaProducto 
-                  key={p.id} 
-                  p={p} 
-                  azulModerno={azulModerno} 
-                  abrirModalProducto={abrirModalProducto} 
-                  agregarAlCarrito={agregarAlCarrito} 
-                />
+                <TarjetaProducto key={p.id} p={p} azulModerno={azulModerno} abrirModalProducto={abrirModalProducto} agregar={agregar} />
               ))}
             </div>
           )}
@@ -497,7 +600,7 @@ export default function CatalogoView({
         <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', backgroundColor: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(5px)', zIndex: 5000, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }}>
           <div style={{ position: 'absolute', inset: 0 }} onClick={() => setProductoSeleccionado(null)}></div>
           <div style={{ position: 'relative', width: '100%', maxWidth: '440px', backgroundColor: '#fff', borderRadius: '24px', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 50px rgba(0,0,0,0.2)', zIndex: 5001, maxHeight: '95vh', overflowY: 'auto' }}>
-            <button onClick={() => setProductoSeleccionado(null)} style={{ position: 'absolute', top: '15px', right: '15px', backgroundColor: 'rgba(0,0,0,0.5)', color: '#fff', width: '36px', height: '36px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', border: 'none', zIndex: 10 }}>
+            <button onClick={() => setProductoSeleccionado(null)} aria-label="Cerrar" style={{ position: 'absolute', top: '15px', right: '15px', backgroundColor: 'rgba(0,0,0,0.5)', color: '#fff', width: '36px', height: '36px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', border: 'none', zIndex: 10 }}>
               <FaTimes size={16} />
             </button>
             <div style={{ width: '100%', height: '280px', backgroundColor: '#f9fafb', flexShrink: 0 }}>
@@ -509,7 +612,7 @@ export default function CatalogoView({
             </div>
             <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
               <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: azulModerno, fontWeight: '800', letterSpacing: '1px' }}>
-                {capitalizar(productoSeleccionado.categoria.replace(/_/g, ' '))} {productoSeleccionado.subcategoria && productoSeleccionado.subcategoria !== SIN_SUB ? `» ${capitalizar(productoSeleccionado.subcategoria)}` : ''}
+                {capitalizar((productoSeleccionado.categoria || '').replace(/_/g, ' '))} {productoSeleccionado.subcategoria && productoSeleccionado.subcategoria !== SIN_SUB ? `» ${capitalizar(productoSeleccionado.subcategoria)}` : ''}
               </span>
               <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: '800', color: '#1f2937', lineHeight: '1.4' }}>
                 {productoSeleccionado.nombre}
@@ -534,18 +637,18 @@ export default function CatalogoView({
 
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '10px', flexWrap: 'wrap', gap: '10px' }}>
                 <span style={{ fontSize: '1.8rem', fontWeight: '900', color: '#1f2937' }}>
-                  ${productoSeleccionado.precio.toLocaleString('es-AR')}
+                  ${(productoSeleccionado.precio * cantidadModal).toLocaleString('es-AR')}
                 </span>
                 
                 <div style={{ display: 'flex', gap: '10px' }}>
                   <div className="selector-cantidad">
-                    <button onClick={() => setCantidadModal(c => Math.max(1, c - 1))}>-</button>
+                    <button onClick={() => setCantidadModal(c => Math.max(1, c - 1))} aria-label="Quitar uno">-</button>
                     <span>{cantidadModal}</span>
-                    <button onClick={() => setCantidadModal(c => c + 1)}>+</button>
+                    <button onClick={() => setCantidadModal(c => Math.min(99, c + 1))} aria-label="Agregar uno">+</button>
                   </div>
                   <button 
                     onClick={() => { 
-                      agregarAlCarrito(productoSeleccionado, cantidadModal, variedadModal); 
+                      agregar(productoSeleccionado, cantidadModal, variedadModal); 
                       setProductoSeleccionado(null); 
                     }} 
                     style={{ padding: '0 20px', borderRadius: '12px', height: '42px', border: 'none', backgroundColor: azulModerno, color: '#fff', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px' }}
@@ -554,9 +657,21 @@ export default function CatalogoView({
                   </button>
                 </div>
               </div>
+              {cantidadModal > 1 && (
+                <span style={{ fontSize: '0.8rem', color: '#6b7280', marginTop: '-8px' }}>
+                  {cantidadModal} × ${productoSeleccionado.precio.toLocaleString('es-AR')}
+                </span>
+              )}
 
             </div>
           </div>
+        </div>
+      )}
+
+      {/* AVISO AL AGREGAR */}
+      {aviso && (
+        <div className="aviso-carrito" role="status">
+          <FaCheck size={13} color="#34d399" /> {aviso}
         </div>
       )}
 
@@ -565,6 +680,7 @@ export default function CatalogoView({
         <button 
           className="btn-flotante-carrito" 
           onClick={() => setMostrarCarrito(true)}
+          aria-label="Abrir carrito"
           style={{ backgroundColor: azulModerno, position: 'fixed', bottom: '30px', right: '25px', border: 'none', borderRadius: '50%', width: '60px', height: '60px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', cursor: 'pointer', boxShadow: '0 4px 20px rgba(0,0,0,0.3)', zIndex: 2900 }}
         >
           <FaShoppingCart size={22} />
@@ -581,36 +697,48 @@ export default function CatalogoView({
 /* ============================================================
    SUB-COMPONENTE: TARJETA DE PRODUCTO INDIVIDUAL
    ============================================================ */
-function TarjetaProducto({ p, azulModerno, abrirModalProducto, agregarAlCarrito }: any) {
+function TarjetaProducto({ p, azulModerno, abrirModalProducto, agregar }: any) {
   const [cantidad, setCantidad] = useState(1);
+  const tieneVariedades = Array.isArray(p.variedades) && p.variedades.length > 0;
 
   return (
     <div className="card-producto">
       <div className="img-contenedor-mobile" onClick={() => abrirModalProducto(p)}>
-        <img src={p.img} alt={p.nombre} className="img-catalogo" />
+        <img src={p.img} alt={p.nombre} className="img-catalogo" loading="lazy" />
       </div>
       <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px', flex: 1 }}>
-        <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: '800', height: '42px', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', color: '#1f2937' }}>
+        <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: '800', height: '42px', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', color: '#1f2937', cursor: 'pointer' }} onClick={() => abrirModalProducto(p)}>
           {p.nombre}
         </h4>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: 'auto' }}>
           <span style={{ color: azulModerno, fontWeight: '900', fontSize: '1.2rem' }}>
             ${p.precio.toLocaleString('es-AR')}
           </span>
-          
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <div className="selector-cantidad" style={{ height: '38px' }}>
-              <button onClick={() => setCantidad(c => Math.max(1, c - 1))}>-</button>
-              <span>{cantidad}</span>
-              <button onClick={() => setCantidad(c => c + 1)}>+</button>
+
+          {tieneVariedades ? (
+            <>
+              <span style={{ fontSize: '0.75rem', color: '#6b7280', fontWeight: 600 }}>
+                {p.variedades.length} variedades disponibles
+              </span>
+              <button className="btn-variedad" onClick={() => abrirModalProducto(p)}>
+                ELEGIR VARIEDAD
+              </button>
+            </>
+          ) : (
+            <div className="fila-agregar">
+              <div className="selector-cantidad" style={{ height: '38px' }}>
+                <button onClick={() => setCantidad(c => Math.max(1, c - 1))} aria-label="Quitar uno">-</button>
+                <span>{cantidad}</span>
+                <button onClick={() => setCantidad(c => Math.min(99, c + 1))} aria-label="Agregar uno">+</button>
+              </div>
+              <button 
+                onClick={() => agregar(p, cantidad)} 
+                style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', height: '38px', borderRadius: '10px', border: 'none', backgroundColor: azulModerno, color: '#fff', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.85rem' }}
+              >
+                <FaShoppingCart size={14} /> AGREGAR
+              </button>
             </div>
-            <button 
-              onClick={() => agregarAlCarrito(p, cantidad)} 
-              style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', height: '38px', borderRadius: '10px', border: 'none', backgroundColor: azulModerno, color: '#fff', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.85rem' }}
-            >
-              <FaShoppingCart size={14} /> AGREGAR
-            </button>
-          </div>
+          )}
         </div>
       </div>
     </div>
