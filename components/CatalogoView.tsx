@@ -403,11 +403,11 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
 
       <div className="layout-catalogo">
         <aside className="sidebar-filtros">
-          <input type="text" className="buscador-sidebar" placeholder={`🔍 Buscar en ${categoriaActiva === 'todos' ? 'todo' : etiquetaCategoriaActiva}...`} value={busquedaTermino} onChange={(e) => setBusquedaTermino(e.target.value)} aria-label="Buscar productos" />
+          <input type="text" className="buscador-sidebar" placeholder={`🔍 BUSCAR PRODUCTO EN ... ${categoriaActiva === 'todos' ? 'todo' : etiquetaCategoriaActiva}...`} value={busquedaTermino} onChange={(e) => setBusquedaTermino(e.target.value)} aria-label="Buscar productos" />
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '15px', color: '#1f2937' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '15px', color: '#000000' }}>
             <FaFilter size={16} color={azulModerno} />
-            <h4 style={{ margin: 0, fontSize: '1.1rem', fontWeight: '800' }}>Filtros</h4>
+            <h4 style={{ margin: 0, fontSize: '1.1rem', fontWeight: '1000' }}>Filtros</h4>
           </div>
 
           <select className="select-orden" value={ordenFiltro} onChange={(e) => setOrdenFiltro(e.target.value as Orden)}>

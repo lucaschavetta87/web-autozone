@@ -1705,7 +1705,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("input", {
                                 type: "text",
                                 className: "buscador-sidebar",
-                                placeholder: `🔍 Buscar en ${categoriaActiva === 'todos' ? 'todo' : etiquetaCategoriaActiva}...`,
+                                placeholder: `🔍 BUSCAR PRODUCTO EN ... ${categoriaActiva === 'todos' ? 'todo' : etiquetaCategoriaActiva}...`,
                                 value: busquedaTermino,
                                 onChange: (e)=>setBusquedaTermino(e.target.value),
                                 "aria-label": "Buscar productos"
@@ -1720,7 +1720,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                     alignItems: 'center',
                                     gap: '8px',
                                     marginBottom: '15px',
-                                    color: '#1f2937'
+                                    color: '#000000'
                                 },
                                 children: [
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2d$icons$2f$fa$2f$index$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__["FaFilter"], {
@@ -1735,7 +1735,7 @@ function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino,
                                         style: {
                                             margin: 0,
                                             fontSize: '1.1rem',
-                                            fontWeight: '800'
+                                            fontWeight: '1000'
                                         },
                                         children: "Filtros"
                                     }, void 0, false, {
