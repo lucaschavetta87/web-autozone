@@ -93,6 +93,30 @@ export default function DistribuidoraIndiaMendoza() {
     }
   }, []);
 
+  // RESTAURAR CARRITO PERSISTIDO AL CARGAR LA PAGINA
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const guardado = localStorage.getItem('carrito_local');
+      if (!guardado) return;
+      const items = JSON.parse(guardado);
+      if (Array.isArray(items)) {
+        // setTimeout: evita mismatch de hidratación y cascading renders en el cuerpo del effect
+        const id = setTimeout(() => setCarrito(items), 0);
+        return () => clearTimeout(id);
+      }
+    } catch (err) {
+      console.error('Error restaurando carrito:', err);
+    }
+  }, []);
+
+  // PERSISTIR EL CARRITO EN LOCALSTORAGE (sobrevive a recargar/cerrar navegador)
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('carrito_local', JSON.stringify(carrito));
+    }
+  }, [carrito]);
+
   // --- TRAER STOCK DE SUPABASE ---
   const cargarProductosNube = async () => {
     try {
@@ -174,6 +198,30 @@ export default function DistribuidoraIndiaMendoza() {
       }
     });
     setNotificacion("¡Producto agregado al pedido con éxito!");
+  };
+
+  // Establece (no acumula) la cantidad exacta de un producto/variedad en el carrito
+  const setCantidadEnCarrito = (p: Omit<Producto, 'id'> & { id: number | string }, cantidad: number, variedad?: Variedad | null) => {
+    const producto: Producto = {
+      ...p,
+      id: typeof p.id === 'string' ? parseInt(p.id, 10) : p.id
+    };
+
+    setCarrito(prev => {
+      const index = prev.findIndex(item => 
+        item.producto.id === producto.id && 
+        item.variedad?.id === variedad?.id
+      );
+
+      if (index >= 0) {
+        const nuevoCarrito = [...prev];
+        nuevoCarrito[index].cantidad = cantidad;
+        return nuevoCarrito;
+      } else {
+        return [...prev, { producto, cantidad, variedad }];
+      }
+    });
+    setNotificacion("¡Cantidad actualizada en el pedido!");
   };
 
   useEffect(() => {
@@ -459,6 +507,8 @@ export default function DistribuidoraIndiaMendoza() {
               totalPaginas={totalPaginas} 
               agregarAlCarrito={agregarAlCarrito} 
               azulModerno={colorPrincipal} 
+              carrito={carrito} 
+              setCantidadEnCarrito={setCantidadEnCarrito} 
             />
           )}
 
