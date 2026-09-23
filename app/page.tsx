@@ -298,6 +298,34 @@ export default function DistribuidoraIndiaMendoza() {
         .marquee-item:hover {
           opacity: 0.7;
         }
+        .notificacion-toast {
+          position: fixed;
+          top: 100px;
+          right: 25px;
+          background-color: #ffffff;
+          border-radius: 16px;
+          padding: 14px 24px;
+          color: #1f2937;
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          z-index: 5000;
+          box-shadow: 0 10px 30px rgba(217, 119, 6, 0.2);
+          font-weight: 700;
+          font-size: 0.95rem;
+          max-width: calc(100vw - 40px);
+        }
+        @media (max-width: 600px) {
+          .notificacion-toast {
+            left: 16px;
+            right: 16px;
+            top: 96px;
+            justify-content: center;
+            text-align: center;
+            padding: 12px 16px;
+            font-size: 0.85rem;
+          }
+        }
       `}</style>
 
       <div style={{ position: 'relative', zIndex: 1 }}>
@@ -566,7 +594,7 @@ export default function DistribuidoraIndiaMendoza() {
       )}
 
       {notificacion && (
-        <div style={{ position: 'fixed', top: '100px', right: '25px', backgroundColor: '#ffffff', border: `1px solid ${colorPrincipal}`, borderRadius: '16px', padding: '14px 24px', color: '#1f2937', display: 'flex', alignItems: 'center', gap: '12px', zIndex: 5000, boxShadow: `0 10px 30px rgba(217, 119, 6, 0.2)`, fontWeight: '700', fontSize: '0.95rem' }}>
+        <div className="notificacion-toast" style={{ border: `1px solid ${colorPrincipal}` }}>
           <FaCheckCircle color="#10b981" size={20} /> {notificacion}
         </div>
       )}

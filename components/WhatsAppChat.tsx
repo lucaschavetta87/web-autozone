@@ -30,7 +30,7 @@ export default function WhatsAppChat() {
     <div style={{ position: 'fixed', bottom: '30px', right: '30px', zIndex: 2000, fontFamily: 'sans-serif' }}>
       
       {isOpen && (
-        <div style={{ position: 'absolute', bottom: '80px', right: '0', width: '320px', backgroundColor: colorFondoChat, borderRadius: '20px', boxShadow: '0 10px 40px rgba(0,0,0,0.8)', border: '1px solid rgba(255,255,255,0.1)', overflow: 'hidden', animation: 'fadeInUp 0.3s ease' }}>
+        <div className="wa-chat-panel" style={{ position: 'absolute', bottom: '80px', right: '0', width: '320px', backgroundColor: colorFondoChat, borderRadius: '20px', boxShadow: '0 10px 40px rgba(0,0,0,0.8)', border: '1px solid rgba(255,255,255,0.1)', overflow: 'hidden', animation: 'fadeInUp 0.3s ease' }}>
           <div style={{ backgroundColor: '#075e54', padding: '20px', textAlign: 'center' }}>
             <div style={{ width: '55px', height: '55px', backgroundColor: '#fff', borderRadius: '50%', margin: '0 auto 12px', display: 'flex', justifyContent: 'center', alignItems: 'center', fontSize: '1.2rem', fontWeight: '900', color: '#075e54', border: '2px solid #25D366' }}>INDIA</div>
             <div style={{ fontWeight: 'bold', fontSize: '1.1rem', color: '#fff' }}>distribuidora india</div>
@@ -47,10 +47,14 @@ export default function WhatsAppChat() {
         </div>
       )}
 
-      <button onClick={() => setIsOpen(!isOpen)} style={{ backgroundColor: isOpen ? '#333' : colorWA, width: '65px', height: '65px', borderRadius: '50%', display: 'flex', justifyContent: 'center', alignItems: 'center', boxShadow: '0 8px 25px rgba(0,0,0,0.4)', cursor: 'pointer', border: 'none', transition: '0.3s', position: 'relative' }} className={!isOpen ? "pulse-button" : ""}>
-        {isOpen ? <span style={{ fontSize: '24px', color: '#fff' }}>✕</span> : <IconoWhatsApp />}
-      </button>
+      <button onClick={() => setIsOpen(!isOpen)} className={`wa-boton-flotante ${!isOpen ? "pulse-button" : ""}`} style={{ backgroundColor: isOpen ? '#333' : colorWA, width: '65px', height: '65px', borderRadius: '50%', display: 'flex', justifyContent: 'center', alignItems: 'center', boxShadow: '0 8px 25px rgba(0,0,0,0.4)', cursor: 'pointer', border: 'none', transition: '0.3s', position: 'relative' }}>{isOpen ? <span style={{ fontSize: '24px', color: '#fff' }}>✕</span> : <IconoWhatsApp />}</button>
 
+      <style jsx>{`
+        @media (max-width: 520px) {
+          .wa-chat-panel { width: min(320px, calc(100vw - 40px)) !important; }
+          .wa-boton-flotante { width: 58px !important; height: 58px !important; }
+        }
+      `}</style>
       <style jsx>{`
         @keyframes fadeInUp {
           from { opacity: 0; transform: translateY(20px); }

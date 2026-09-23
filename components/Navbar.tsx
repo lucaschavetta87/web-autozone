@@ -257,6 +257,17 @@ export default function Navbar({ vista, setVista, cantidadTotal, setMostrarCarri
           .mobile-menu-button { display: none; }
           .mobile-menu-popover { display: none !important; }
         }
+        @media (max-width: 600px) {
+          .public-nav { padding: 0 4%; }
+          .logo-nav-left span { letter-spacing: 0.3em; font-size: 0.55rem; }
+          .logo-nav-left img { height: 38px; margin-right: 8px; }
+          .nav-right-container { gap: 8px; }
+          .btn-carrito-publico { padding: 8px 11px; }
+        }
+        @media (max-width: 420px) {
+          .logo-nav-left span { display: none; }
+          .public-nav { padding: 0 12px; }
+        }
       `}</style>
 
       <nav className="public-nav">

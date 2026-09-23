@@ -441,6 +441,9 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
 
         .aviso-carrito { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); background: #111827; color: #fff; padding: 12px 20px; border-radius: 999px; font-size: 0.88rem; font-weight: 600; display: flex; align-items: center; gap: 10px; z-index: 6000; box-shadow: 0 10px 30px rgba(0,0,0,0.25); max-width: 90vw; }
 
+        .variantes-desktop { display: block; }
+        .variantes-mobile { display: none; }
+
         @media (max-width: 860px) {
           .layout-catalogo { flex-direction: column; }
           .sidebar-filtros { width: 100%; position: relative; top: 0; margin-bottom: 20px; max-height: none; }
@@ -448,6 +451,21 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
           .grid-productos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
           .fila-agregar { flex-direction: column; }
           .fila-agregar .selector-cantidad { align-self: center; }
+
+          .variantes-desktop { display: none; }
+          .variantes-mobile { display: flex; flex-direction: column; gap: 12px; }
+          .card-variedad-mobile .img-miniatura-cuadro { cursor: pointer; }
+          .card-producto h4 { height: auto !important; min-height: 40px; font-size: 0.85rem; }
+          .precio-card { font-size: 1.02rem !important; }
+          .card-marca { height: 130px !important; }
+          .btn-variedad { letter-spacing: 0; }
+        }
+
+        @media (max-width: 480px) {
+          .card-producto .img-contenedor-mobile { height: 140px; }
+          .card-producto > div { padding: 12px !important; }
+          .grid-marcas { grid-template-columns: 1fr; margin-bottom: 25px; }
+          .aviso-carrito { font-size: 0.78rem; padding: 10px 16px; }
         }
       `}</style>
 
@@ -615,7 +633,7 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
       {aviso && <div className="aviso-carrito" role="status"><FaCheck size={13} color="#34d399" /> {aviso}</div>}
 
       {cantidadTotal > 0 && (
-        <button className="btn-flotante-carrito" onClick={() => setMostrarCarrito(true)} aria-label="Abrir carrito" style={{ backgroundColor: azulModerno, position: 'fixed', bottom: '30px', right: '25px', border: 'none', borderRadius: '50%', width: '60px', height: '60px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', cursor: 'pointer', boxShadow: '0 4px 20px rgba(0,0,0,0.3)', zIndex: 2900 }}>
+        <button className="btn-flotante-carrito" onClick={() => setMostrarCarrito(true)} aria-label="Abrir carrito" style={{ backgroundColor: azulModerno, position: 'fixed', bottom: '110px', right: '25px', border: 'none', borderRadius: '50%', width: '60px', height: '60px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', cursor: 'pointer', boxShadow: '0 4px 20px rgba(0,0,0,0.3)', zIndex: 2900 }}>
           <FaShoppingCart size={22} />
           <div style={{ position: 'absolute', top: '2px', right: '2px', backgroundColor: '#ef4444', color: '#fff', fontSize: '0.65rem', fontWeight: '900', width: '18px', height: '18px', borderRadius: '50%', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>{cantidadTotal}</div>
         </button>
@@ -641,7 +659,7 @@ function TarjetaProducto({ p, azulModerno, abrirModalProducto, agregar }: any) {
           {p.nombre}
         </h4>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: 'auto' }}>
-          <span style={{ color: azulModerno, fontWeight: '900', fontSize: '1.2rem' }}>
+          <span className="precio-card" style={{ color: azulModerno, fontWeight: '900', fontSize: '1.2rem' }}>
             ${p.precio.toLocaleString('es-AR')}
           </span>
 
@@ -722,46 +740,87 @@ function DetalleProducto({ producto, azulModerno, cantidades, cambiarCantidad, a
       <h4 style={{ margin: '24px 0 12px', fontSize: '1.05rem', fontWeight: '800', color: '#1f2937' }}>Opciones disponibles</h4>
 
       {producto.variedades && producto.variedades.length > 0 ? (
-        <div style={{ overflowX: 'auto', background: '#fff', border: '1px solid #f3f4f6', borderRadius: '16px', padding: '6px' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem', minWidth: '500px' }}>
-            <thead>
-              <tr style={{ borderBottom: '2px solid #e5e7eb', textAlign: 'left', color: '#6b7280', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                <th style={{ padding: '10px 12px' }}>Miniatura</th>
-                <th style={{ padding: '10px 12px' }}>Variaciones</th>
-                <th style={{ padding: '10px 12px' }}>Precio</th>
-                <th style={{ padding: '10px 12px', textAlign: 'center' }}>Cantidad</th>
-                <th style={{ padding: '10px 12px', textAlign: 'right' }}>Acción</th>
-              </tr>
-            </thead>
-            <tbody>
-              {producto.variedades.map(v => {
-                const foto = v.imagen_url || producto.img;
-                const cant = cantidades[v.id] || 1;
-                return (
-                  <tr key={v.id} style={{ borderBottom: '1px solid #f3f4f6', cursor: 'pointer' }} onMouseEnter={() => setImagenDetalle(v.imagen_url || producto.img)}>
-                    <td style={{ padding: '12px' }}><div style={{ width: '45px', height: '45px', borderRadius: '8px', overflow: 'hidden', background: '#f9fafb', border: '1px solid #e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><img src={foto} alt={v.nombre} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /></div></td>
-                    <td style={{ padding: '12px', fontWeight: '700', color: '#1f2937' }}>{v.nombre}{v.codigo && <div style={{ fontSize: '0.7rem', color: '#9ca3af', fontFamily: 'monospace' }}>{v.codigo}</div>}</td>
-                    <td style={{ padding: '12px', fontWeight: '800', color: '#1f2937' }}>${Number(producto.precio).toLocaleString('es-AR')}</td>
-                    <td style={{ padding: '12px', textAlign: 'center' }}>
-                      <div className="selector-cantidad" style={{ height: '36px', display: 'inline-flex', margin: '0 auto', opacity: producto.sin_stock ? 0.5 : 1 }}>
+        <>
+          <div className="variantes-desktop" style={{ overflowX: 'auto', background: '#fff', border: '1px solid #f3f4f6', borderRadius: '16px', padding: '6px' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem', minWidth: '500px' }}>
+              <thead>
+                <tr style={{ borderBottom: '2px solid #e5e7eb', textAlign: 'left', color: '#6b7280', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  <th style={{ padding: '10px 12px' }}>Miniatura</th>
+                  <th style={{ padding: '10px 12px' }}>Variaciones</th>
+                  <th style={{ padding: '10px 12px' }}>Precio</th>
+                  <th style={{ padding: '10px 12px', textAlign: 'center' }}>Cantidad</th>
+                  <th style={{ padding: '10px 12px', textAlign: 'right' }}>Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                {producto.variedades.map(v => {
+                  const foto = v.imagen_url || producto.img;
+                  const cant = cantidades[v.id] || 1;
+                  return (
+                    <tr key={v.id} style={{ borderBottom: '1px solid #f3f4f6', cursor: 'pointer' }} onMouseEnter={() => setImagenDetalle(v.imagen_url || producto.img)}>
+                      <td style={{ padding: '12px' }}><div style={{ width: '45px', height: '45px', borderRadius: '8px', overflow: 'hidden', background: '#f9fafb', border: '1px solid #e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><img src={foto} alt={v.nombre} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /></div></td>
+                      <td style={{ padding: '12px', fontWeight: '700', color: '#1f2937' }}>{v.nombre}{v.codigo && <div style={{ fontSize: '0.7rem', color: '#9ca3af', fontFamily: 'monospace' }}>{v.codigo}</div>}</td>
+                      <td style={{ padding: '12px', fontWeight: '800', color: '#1f2937' }}>${Number(producto.precio).toLocaleString('es-AR')}</td>
+                      <td style={{ padding: '12px', textAlign: 'center' }}>
+                        <div className="selector-cantidad" style={{ height: '36px', display: 'inline-flex', margin: '0 auto', opacity: producto.sin_stock ? 0.5 : 1 }}>
+                          <button onClick={() => cambiarCantidad(v.id, -1)} disabled={producto.sin_stock}>-</button>
+                          <span>{cant}</span>
+                          <button onClick={() => cambiarCantidad(v.id, 1)} disabled={producto.sin_stock}>+</button>
+                        </div>
+                      </td>
+                      <td style={{ padding: '12px', textAlign: 'right' }}>
+                        {producto.sin_stock ? (
+                          <span style={{ color: '#ef4444', fontWeight: 800, fontSize: '0.8rem' }}>AGOTADO</span>
+                        ) : (
+                          <button onClick={() => agregarDesdeDetalle(producto, cant, v)} style={{ padding: '9px 16px', borderRadius: '10px', border: 'none', backgroundColor: '#3f352f', color: '#fff', fontWeight: '800', cursor: 'pointer', fontSize: '0.78rem', whiteSpace: 'nowrap', boxShadow: '0 2px 8px rgba(0,0,0,0.1)' }}>AÑADIR AL CARRITO</button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="variantes-mobile">
+            {producto.variedades.map(v => {
+              const foto = v.imagen_url || producto.img;
+              const cant = cantidades[v.id] || 1;
+              return (
+                <div key={v.id} className="card-variedad-mobile" style={{ display: 'flex', gap: '12px', background: '#fff', border: '1px solid #f3f4f6', borderRadius: '14px', padding: '12px', alignItems: 'flex-start' }}>
+                  <div
+                    className="img-miniatura-cuadro"
+                    style={{ width: '70px', height: '70px', flexShrink: 0, borderRadius: '10px', overflow: 'hidden', background: '#f9fafb', border: '1px solid #e5e7eb' }}
+                    onClick={() => setImagenDetalle(v.imagen_url || producto.img)}
+                  >
+                    <img src={foto} alt={v.nombre} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <span style={{ fontWeight: '700', color: '#1f2937', fontSize: '0.9rem', lineHeight: 1.25 }}>
+                      {v.nombre}
+                      {v.codigo && <div style={{ fontSize: '0.7rem', color: '#9ca3af', fontFamily: 'monospace' }}>{v.codigo}</div>}
+                    </span>
+                    <span style={{ fontWeight: '800', color: '#1f2937', fontSize: '0.95rem' }}>${Number(producto.precio).toLocaleString('es-AR')}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '2px' }}>
+                      <div className="selector-cantidad" style={{ height: '36px', opacity: producto.sin_stock ? 0.5 : 1, flexShrink: 0 }}>
                         <button onClick={() => cambiarCantidad(v.id, -1)} disabled={producto.sin_stock}>-</button>
                         <span>{cant}</span>
                         <button onClick={() => cambiarCantidad(v.id, 1)} disabled={producto.sin_stock}>+</button>
                       </div>
-                    </td>
-                    <td style={{ padding: '12px', textAlign: 'right' }}>
                       {producto.sin_stock ? (
-                        <span style={{ color: '#ef4444', fontWeight: 800, fontSize: '0.8rem' }}>AGOTADO</span>
+                        <span style={{ color: '#ef4444', fontWeight: 800, fontSize: '0.8rem', marginLeft: 'auto' }}>AGOTADO</span>
                       ) : (
-                        <button onClick={() => agregarDesdeDetalle(producto, cant, v)} style={{ padding: '9px 16px', borderRadius: '10px', border: 'none', backgroundColor: '#3f352f', color: '#fff', fontWeight: '800', cursor: 'pointer', fontSize: '0.78rem', whiteSpace: 'nowrap', boxShadow: '0 2px 8px rgba(0,0,0,0.1)' }}>AÑADIR AL CARRITO</button>
+                        <button onClick={() => agregarDesdeDetalle(producto, cant, v)} style={{ flex: 1, padding: '10px 12px', borderRadius: '10px', border: 'none', backgroundColor: '#3f352f', color: '#fff', fontWeight: '800', cursor: 'pointer', fontSize: '0.75rem', whiteSpace: 'nowrap', boxShadow: '0 2px 8px rgba(0,0,0,0.1)' }}>
+                          AÑADIR AL CARRITO
+                        </button>
                       )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>
       ) : (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 22px', background: '#fff', border: '1px solid #f3f4f6', borderRadius: '16px', flexWrap: 'wrap', gap: '12px' }}>
           <span style={{ fontSize: '1.4rem', fontWeight: '900', color: '#1f2937' }}>${Number(producto.precio).toLocaleString('es-AR')}</span>

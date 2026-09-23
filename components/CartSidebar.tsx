@@ -242,6 +242,20 @@ export default function CartSidebar({
 
   return (
     <>
+      <style>{`
+        @media (max-width: 860px) {
+          .checkout-modal { max-height: 94vh !important; }
+          .checkout-header { padding: 22px 20px !important; }
+          .checkout-col-izq { border-right: none !important; padding: 22px 20px !important; }
+          .checkout-col-der { padding: 22px 20px !important; }
+          .checkout-fila-entrega { flex-direction: column !important; }
+        }
+        @media (max-width: 480px) {
+          .modal-checkout-capa { padding: 0 !important; align-items: stretch !important; }
+          .checkout-modal { border-radius: 0 !important; max-height: 100vh !important; }
+        }
+      `}</style>
+
       <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', zIndex: 4000, display: 'flex', justifyContent: 'flex-end' }}>
         
         <div
@@ -385,12 +399,12 @@ export default function CartSidebar({
       </div>
 
       {pasoCheckout && (
-        <div style={{
+        <div className="modal-checkout-capa" style={{
           position: 'fixed', inset: 0, zIndex: 6000,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           backgroundColor: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(5px)', padding: '20px'
         }}>
-          <div style={{
+          <div className="checkout-modal" style={{
             backgroundColor: '#ffffff', borderRadius: '24px', width: '100%', maxWidth: '800px',
             maxHeight: '90vh', overflowY: 'auto', display: 'flex', flexDirection: 'column',
             boxShadow: '0 25px 50px -12px rgba(0,0,0,0.3)', position: 'relative'
@@ -400,13 +414,13 @@ export default function CartSidebar({
               <FaTimes size={18} />
             </button>
 
-            <div style={{ padding: '30px 40px', borderBottom: '1px solid #e5e7eb' }}>
+            <div className="checkout-header" style={{ padding: '30px 40px', borderBottom: '1px solid #e5e7eb' }}>
               <h2 style={{ margin: 0, fontSize: '1.6rem', fontWeight: 900, color: '#1e293b' }}>Completar Pedido</h2>
               <p style={{ margin: '8px 0 0', color: '#64748b' }}>Ingresá tus datos para generar el comprobante y enviarlo.</p>
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap' }}>
-              <div style={{ flex: '1 1 350px', padding: '30px 40px', borderRight: '1px solid #e5e7eb' }}>
+              <div className="checkout-col-izq" style={{ flex: '1 1 350px', padding: '30px 40px', borderRight: '1px solid #e5e7eb' }}>
                 <h4 style={{ margin: '0 0 20px', fontSize: '1.1rem', color: '#1e293b', fontWeight: 800 }}>1. Tus Datos</h4>
                 
                 <div style={{ marginBottom: '20px' }}>
@@ -436,7 +450,7 @@ export default function CartSidebar({
                 </div>
 
                 <h4 style={{ margin: '0 0 20px', fontSize: '1.1rem', color: '#1e293b', fontWeight: 800 }}>2. Método de Entrega</h4>
-                <div style={{ display: 'flex', gap: '15px', marginBottom: '20px' }}>
+                <div className="checkout-fila-entrega" style={{ display: 'flex', gap: '15px', marginBottom: '20px' }}>
                   <button onClick={() => setMetodoEnvio('retiro')} style={deliveryBtnStyle(metodoEnvio === 'retiro')}>
                     <FaStore size={18} /> Retiro en local
                   </button>
@@ -463,7 +477,7 @@ export default function CartSidebar({
                 )}
               </div>
 
-              <div style={{ flex: '1 1 300px', padding: '30px 40px', backgroundColor: '#f8fafc' }}>
+              <div className="checkout-col-der" style={{ flex: '1 1 300px', padding: '30px 40px', backgroundColor: '#f8fafc' }}>
                 <h4 style={{ margin: '0 0 20px', fontSize: '1.1rem', color: '#1e293b', fontWeight: 800 }}>Resumen del Pedido</h4>
                 
                 <div style={{ maxHeight: '200px', overflowY: 'auto', marginBottom: '20px', paddingRight: '10px' }}>
