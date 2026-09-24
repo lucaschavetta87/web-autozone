@@ -38,6 +38,36 @@ interface ItemCarrito {
   variedad?: Variedad | null; // Guardar qué variedad se eligió
 }
 
+interface CategoriaBD {
+  id: string | number;
+  label?: string | null;
+  nombre?: string | null;
+  imagen_url?: string | null;
+}
+
+interface CategoriaPortada {
+  id: string;
+  label: string;
+  imagen: string;
+  descripcion: string;
+  count: number;
+}
+
+const CATEGORIAS_PRINCIPALES: CategoriaPortada[] = [
+  { id: 'aromanza', label: 'Aromanza', imagen: '/imagenes/aromanza.jpg', descripcion: 'Sahumerios y esencias', count: 0 },
+  { id: 'sagrada_madre', label: 'Sagrada Madre', imagen: '/imagenes/sagrada-madre.jpg', descripcion: 'Sahumerios ecológicos', count: 0 },
+  { id: 'ganesha', label: 'Aromas Ganesha', imagen: '/imagenes/ganesha.jpg', descripcion: 'Aromas y rituales', count: 0 },
+  { id: 'iluminarte', label: 'Iluminarte', imagen: '/imagenes/iluminarte.jpg', descripcion: 'Velas y fanales', count: 0 }
+];
+
+const normalizarCategoria = (valor: unknown) => String(valor ?? '').trim().toLowerCase();
+
+const formatearCategoria = (valor: string) => valor
+  .replace(/[_-]+/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim()
+  .replace(/\b\w/g, (letra) => letra.toUpperCase());
+
 export default function DistribuidoraIndiaMendoza() {
   const colorPrincipal = "#000000"; 
 
@@ -50,6 +80,7 @@ export default function DistribuidoraIndiaMendoza() {
 
   // --- ESTADOS DE PRODUCTOS Y CARRITO ---
   const [productosBase, setProductosBase] = useState<Producto[]>([]);
+  const [categoriasBase, setCategoriasBase] = useState<CategoriaBD[]>([]);
   const [categoriaActiva, setCategoriaActiva] = useState<string>('todos');
   const [busquedaTermino, setBusquedaTermino] = useState('');
   const [carrito, setCarrito] = useState<ItemCarrito[]>([]);
@@ -124,6 +155,16 @@ export default function DistribuidoraIndiaMendoza() {
         .from('stock')
         .select('*')
         .order('nombre', { ascending: true });
+
+      const { data: categorias, error: categoriasError } = await supabase
+        .from('categorias')
+        .select('*');
+
+      if (categoriasError) {
+        console.error('Error cargando categorías:', categoriasError);
+      } else if (categorias) {
+        setCategoriasBase(categorias as CategoriaBD[]);
+      }
         
       if (error) {
         console.error("Detalle exacto de Supabase:", JSON.stringify(error, null, 2));
@@ -158,6 +199,64 @@ export default function DistribuidoraIndiaMendoza() {
       return pasaCategoria && p.nombre.toLowerCase().includes(busquedaTermino.toLowerCase().trim());
     });
   }, [productosBase, categoriaActiva, busquedaTermino]);
+
+  const conteoProductosPorCategoria = useMemo(() => {
+    const conteos: Record<string, number> = {};
+    productosBase.forEach(producto => {
+      const categoria = normalizarCategoria(producto.categoria);
+      if (!categoria) return;
+      conteos[categoria] = (conteos[categoria] || 0) + 1;
+    });
+    return conteos;
+  }, [productosBase]);
+
+  const categoriasPrincipales = useMemo(() => {
+    return CATEGORIAS_PRINCIPALES.map(categoria => ({
+      ...categoria,
+      count: conteoProductosPorCategoria[categoria.id] || 0
+    }));
+  }, [conteoProductosPorCategoria]);
+
+  const categoriasAdicionales = useMemo(() => {
+    const idsPrincipales = new Set(CATEGORIAS_PRINCIPALES.map(categoria => categoria.id));
+    const categoriasPorId = new Map<string, { id: string; label: string; imagen: string }>();
+
+    categoriasBase.forEach(categoria => {
+      const id = normalizarCategoria(categoria.id);
+      if (!id || idsPrincipales.has(id)) return;
+      const label = String(categoria.label || categoria.nombre || formatearCategoria(id)).trim();
+      const imagenCategoria = String(categoria.imagen_url || '').trim();
+      categoriasPorId.set(id, {
+        id,
+        label,
+        imagen: imagenCategoria || productosBase.find(producto => normalizarCategoria(producto.categoria) === id)?.img || '/imagenes/banner.webp'
+      });
+    });
+
+    productosBase.forEach(producto => {
+      const id = normalizarCategoria(producto.categoria);
+      if (!id || idsPrincipales.has(id) || categoriasPorId.has(id)) return;
+      categoriasPorId.set(id, {
+        id,
+        label: formatearCategoria(id),
+        imagen: producto.img || '/imagenes/banner.webp'
+      });
+    });
+
+    return Array.from(categoriasPorId.values())
+      .map(categoria => ({
+        ...categoria,
+        count: conteoProductosPorCategoria[categoria.id] || 0
+      }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'es', { sensitivity: 'base' }));
+  }, [categoriasBase, conteoProductosPorCategoria, productosBase]);
+
+  const abrirCategoria = (categoriaId: string) => {
+    setCategoriaActiva(categoriaId);
+    setBusquedaTermino('');
+    setVista('catalogo');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   useEffect(() => { setPaginaActual(1); }, [categoriaActiva, busquedaTermino]);
 
@@ -314,6 +413,54 @@ export default function DistribuidoraIndiaMendoza() {
           font-weight: 700;
           font-size: 0.95rem;
           max-width: calc(100vw - 40px);
+        }
+        .portada-card-marca,
+        .portada-card-categoria {
+          position: relative;
+          display: block;
+          width: 100%;
+          overflow: hidden;
+          cursor: pointer;
+          border: 2px solid transparent;
+          background-size: cover;
+          background-position: center;
+          box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+          transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+        }
+        .portada-card-marca {
+          height: 260px;
+          border-radius: 20px;
+          padding: 0;
+          text-align: left;
+        }
+        .portada-card-categoria {
+          min-height: 180px;
+          border-radius: 18px;
+          padding: 0;
+          text-align: left;
+          background-color: #1f2937;
+        }
+        .portada-card-marca::before,
+        .portada-card-categoria::before {
+          content: '';
+          position: absolute;
+          inset: 0;
+          background: linear-gradient(180deg, rgba(0, 0, 0, 0.05) 20%, rgba(0, 0, 0, 0.78) 100%);
+          z-index: 1;
+        }
+        .portada-card-marca > *,
+        .portada-card-categoria > * {
+          position: relative;
+          z-index: 2;
+        }
+        .portada-card-marca:hover,
+        .portada-card-marca:focus-visible,
+        .portada-card-categoria:hover,
+        .portada-card-categoria:focus-visible {
+          transform: translateY(-5px);
+          border-color: #000000;
+          box-shadow: 0 14px 30px rgba(217, 119, 6, 0.25);
+          outline: none;
         }
         @media (max-width: 600px) {
           .notificacion-toast {
@@ -497,6 +644,95 @@ export default function DistribuidoraIndiaMendoza() {
                   </div>
                 </div>
               </section>
+
+              <section style={{ padding: '0 5% 80px', maxWidth: '1200px', margin: '0 auto' }}>
+                <div style={{ textAlign: 'center', marginBottom: '32px' }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', backgroundColor: '#fffbeb', color: '#92400e', border: '1px solid #fcd34d', borderRadius: '999px', padding: '9px 18px', fontSize: '0.78rem', fontWeight: '900', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
+                    Distribuidor Oficial en Mendoza
+                  </div>
+                  <h2 style={{ fontSize: 'clamp(2rem, 4vw, 3rem)', color: '#111827', fontWeight: '900', margin: '18px 0 10px' }}>
+                    Explorá nuestras categorías
+                  </h2>
+                  <p style={{ maxWidth: '650px', margin: '0 auto', color: '#6b7280', fontSize: '1rem', lineHeight: 1.6 }}>
+                    Encontrá productos seleccionados de las marcas más queridas de la India, todos disponibles en nuestro catálogo.
+                  </p>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px' }}>
+                  {categoriasPrincipales.map((categoria) => (
+                    <button
+                      key={categoria.id}
+                      type="button"
+                      className="portada-card-marca"
+                      aria-label={`Ver categoría ${categoria.label}`}
+                      onClick={() => abrirCategoria(categoria.id)}
+                      style={{ backgroundImage: `url("${categoria.imagen}")` }}
+                    >
+                      <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '22px', color: '#ffffff' }}>
+                        <span style={{ color: '#fbbf24', fontSize: '0.72rem', fontWeight: '900', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+                          {categoria.descripcion}
+                        </span>
+                        <h3 style={{ margin: '6px 0 5px', fontSize: '1.35rem', fontWeight: '900' }}>
+                          {categoria.label}
+                        </h3>
+                        <span style={{ color: 'rgba(255,255,255,0.85)', fontSize: '0.82rem', fontWeight: '700' }}>
+                          {categoria.count} {categoria.count === 1 ? 'producto' : 'productos'} · Ver categoría →
+                        </span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              {categoriasAdicionales.length > 0 && (
+                <section style={{ padding: '0 5% 85px', maxWidth: '1200px', margin: '0 auto' }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '20px', flexWrap: 'wrap', marginBottom: '28px' }}>
+                    <div>
+                      <span style={{ color: '#b45309', fontSize: '0.75rem', fontWeight: '900', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
+                        Catálogo completo
+                      </span>
+                      <h2 style={{ fontSize: 'clamp(1.7rem, 3vw, 2.4rem)', color: '#111827', fontWeight: '900', margin: '8px 0 6px' }}>
+                        Demás categorías
+                      </h2>
+                      <p style={{ color: '#6b7280', fontSize: '0.95rem', margin: 0 }}>
+                        Elegí una categoría y encontrá todo lo que estás buscando.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => abrirCategoria('todos')}
+                      style={{ backgroundColor: '#000000', color: '#ffffff', border: 'none', borderRadius: '999px', padding: '13px 20px', fontSize: '0.85rem', fontWeight: '800', cursor: 'pointer' }}
+                    >
+                      Ver todo el catálogo →
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
+                    {categoriasAdicionales.map((categoria) => (
+                      <button
+                        key={categoria.id}
+                        type="button"
+                        className="portada-card-categoria"
+                        aria-label={`Ver categoría ${categoria.label}`}
+                        onClick={() => abrirCategoria(categoria.id)}
+                        style={{ backgroundImage: `url("${categoria.imagen}")` }}
+                      >
+                        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '16px', color: '#ffffff', background: 'linear-gradient(180deg, transparent 25%, rgba(0,0,0,0.82) 100%)' }}>
+                          <span style={{ color: '#fbbf24', fontSize: '0.72rem', fontWeight: '900' }}>
+                            {categoria.count} {categoria.count === 1 ? 'producto' : 'productos'}
+                          </span>
+                          <h3 style={{ margin: '5px 0 4px', fontSize: '1rem', fontWeight: '900', lineHeight: 1.2 }}>
+                            {categoria.label}
+                          </h3>
+                          <span style={{ color: 'rgba(255,255,255,0.8)', fontSize: '0.75rem', fontWeight: '700' }}>
+                            Explorar →
+                          </span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
 
               <section style={{ padding: '70px 5%', maxWidth: '1200px', margin: '0 auto' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '25px' }}>
