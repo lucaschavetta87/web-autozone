@@ -138,7 +138,7 @@ export default function DistribuidoraIndiaMendoza() {
           img: item.imagen_url || `https://picsum.photos/seed/${item.id}/300/300`,
           categoria: String(item.categoria || 'general').toLowerCase().trim(),
           subcategoria: item.subcategoria ? String(item.subcategoria).toLowerCase().trim() : undefined,
-          descripcion: item.descripcion || 'Producto directo importado de la India.',
+          descripcion: item.descripcion || 'Consulte variedades disponibles.',
           variedades: Array.isArray(item.variedades) ? item.variedades : [],
           sin_stock: Boolean(item.sin_stock)
         }));
