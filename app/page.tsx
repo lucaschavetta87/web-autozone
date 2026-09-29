@@ -27,6 +27,7 @@ interface Producto {
   img: string; 
   categoria: string;
   subcategoria?: string; 
+  subsubcategoria?: string;
   descripcion?: string;
   variedades?: Variedad[];
   sin_stock?: boolean;
@@ -179,6 +180,7 @@ export default function DistribuidoraIndiaMendoza() {
           img: item.imagen_url || `https://picsum.photos/seed/${item.id}/300/300`,
           categoria: String(item.categoria || 'general').toLowerCase().trim(),
           subcategoria: item.subcategoria ? String(item.subcategoria).toLowerCase().trim() : undefined,
+          subsubcategoria: item.subsubcategoria ? String(item.subsubcategoria).toLowerCase().trim() : undefined,
           descripcion: item.descripcion || 'Consulte variedades disponibles.',
           variedades: Array.isArray(item.variedades) ? item.variedades : [],
           sin_stock: Boolean(item.sin_stock)

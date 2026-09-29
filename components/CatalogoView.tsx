@@ -17,6 +17,7 @@ interface Producto {
   img: string;
   categoria: string;
   subcategoria?: string;
+  subsubcategoria?: string;
   descripcion?: string;
   ventas?: number;
   variedades?: Variedad[];
@@ -99,10 +100,12 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
   const [productoSeleccionado, setProductoSeleccionado] = useState<Producto | null>(null);
   const [cantidadesVariedades, setCantidadesVariedades] = useState<Record<string, number>>({});
   const [subcategoriaActiva, setSubcategoriaActiva] = useState<string>('todos');
+  const [subsubcategoriaActiva, setSubsubcategoriaActiva] = useState<string>('todos');
   const [ordenFiltro, setOrdenFiltro] = useState<Orden>('carpeta');
 
   const [categorias, setCategorias] = useState<{ id: string; label: string }[]>(CATEGORIAS_DEFAULT);
   const [subcategoriasDB, setSubcategoriasDB] = useState<{ id: any; categoria: string; nombre: string }[]>([]);
+  const [subsubcategoriasDB, setSubsubcategoriasDB] = useState<{ id: string | number; categoria: string; subcategoria: string; nombre: string }[]>([]);
   const [abiertas, setAbiertas] = useState<Record<string, boolean>>({});
   const [mostrarOtras, setMostrarOtras] = useState(false);
 
@@ -149,6 +152,8 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
         if (catData && catData.length > 0) setCategorias(catData);
         const { data: subData } = await supabase.from('subcategorias').select('*');
         if (subData) setSubcategoriasDB(subData);
+        const { data: subsubData } = await supabase.from('subsubcategorias').select('*');
+        if (subsubData) setSubsubcategoriasDB(subsubData);
       } catch (err) { console.error('Error cargando estructura de categorías:', err); }
     };
     cargarDatos();
@@ -168,14 +173,21 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
   }, [productoSeleccionado]);
 
   const conteosGlobales = useMemo(() => {
-    const m: Record<string, { total: number; subs: Record<string, number>; sin: number }> = {};
+    const m: Record<string, { total: number; subs: Record<string, number>; sin: number; hijos: Record<string, Record<string, number>> }> = {};
     productosFiltrados.forEach(p => {
       const cat = (p.categoria || '').toLowerCase().trim();
       if (!cat) return;
-      if (!m[cat]) m[cat] = { total: 0, subs: {}, sin: 0 };
+      if (!m[cat]) m[cat] = { total: 0, subs: {}, sin: 0, hijos: {} };
       m[cat].total++;
       const sub = (p.subcategoria || '').toLowerCase().trim();
-      if (sub) { m[cat].subs[sub] = (m[cat].subs[sub] || 0) + 1; } 
+      if (sub) {
+        m[cat].subs[sub] = (m[cat].subs[sub] || 0) + 1;
+        const subsub = (p.subsubcategoria || '').toLowerCase().trim();
+        if (subsub) {
+          if (!m[cat].hijos[sub]) m[cat].hijos[sub] = {};
+          m[cat].hijos[sub][subsub] = (m[cat].hijos[sub][subsub] || 0) + 1;
+        }
+      }
       else { m[cat].sin++; }
     });
     return m;
@@ -198,6 +210,15 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
     return Array.from(mapa.entries()).map(([key, label]) => ({ key, label, count: conteosGlobales[catId]?.subs[key] || 0 })).sort((a, b) => cmpTexto(a.label, b.label));
   };
 
+  const subsubsDe = (catId: string, subKey: string) => {
+    const mapa = new Map<string, string>();
+    subsubcategoriasDB
+      .filter(s => String(s.categoria).toLowerCase() === catId && String(s.subcategoria).toLowerCase() === subKey)
+      .forEach(s => mapa.set(String(s.nombre).trim().toLowerCase(), String(s.nombre).trim()));
+    Object.keys(conteosGlobales[catId]?.hijos?.[subKey] || {}).forEach(k => { if (!mapa.has(k)) mapa.set(k, capitalizar(k)); });
+    return Array.from(mapa.entries()).map(([key, label]) => ({ key, label, count: conteosGlobales[catId]?.hijos?.[subKey]?.[key] || 0 })).sort((a, b) => cmpTexto(a.label, b.label));
+  };
+
   const productosDeCategoria = useMemo(() => {
     return categoriaActiva === 'todos' ? productosFiltrados : productosFiltrados.filter(p => p.categoria?.toLowerCase() === categoriaActiva.toLowerCase());
   }, [productosFiltrados, categoriaActiva]);
@@ -210,9 +231,20 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
       }));
   }, [conteosGlobales, categoriaActiva, subcategoriasDB, productosDeCategoria]);
 
+  const subsubVisualesConConteo = useMemo(() => {
+    if (categoriaActiva === 'todos' || subcategoriaActiva === 'todos' || subcategoriaActiva === SIN_SUB) return [];
+    const productosDeSub = productosDeCategoria.filter(p => (p.subcategoria || '').trim().toLowerCase() === subcategoriaActiva.toLowerCase());
+    return subsubsDe(categoriaActiva, subcategoriaActiva).filter(s => s.count > 0).map(s => ({
+        ...s,
+        imagen: productosDeSub.find(p => (p.subsubcategoria || '').trim().toLowerCase() === s.key && p.img)?.img || ''
+      }));
+  }, [conteosGlobales, categoriaActiva, subcategoriaActiva, subsubcategoriasDB, productosDeCategoria]);
+
+  const totalSubcategoriaActiva = conteosGlobales[categoriaActiva]?.subs?.[subcategoriaActiva] || 0;
+
   useEffect(() => {
     setPaginaActual(1);
-  }, [categoriaActiva, subcategoriaActiva, busquedaTermino, ordenFiltro, setPaginaActual]);
+  }, [categoriaActiva, subcategoriaActiva, subsubcategoriaActiva, busquedaTermino, ordenFiltro, setPaginaActual]);
 
   const productosFinales = useMemo(() => {
     let filtrados = subcategoriaActiva === 'todos' ? productosDeCategoria : productosDeCategoria.filter(p => {
@@ -220,6 +252,10 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
           if (subcategoriaActiva === SIN_SUB) return !sub;
           return sub === subcategoriaActiva.toLowerCase();
         });
+
+    if (subsubcategoriaActiva !== 'todos') {
+      filtrados = filtrados.filter(p => (p.subsubcategoria || '').trim().toLowerCase() === subsubcategoriaActiva.toLowerCase());
+    }
 
     return [...filtrados].sort((a, b) => {
       if (ordenFiltro === 'mas_vendidos') return (b.ventas || 0) - (a.ventas || 0);
@@ -231,9 +267,9 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
       const sinA = (a.subcategoria || '').trim() ? 0 : 1;
       const sinB = (b.subcategoria || '').trim() ? 0 : 1;
       if (sinA !== sinB) return sinA - sinB;
-      return cmpTexto(a.subcategoria, b.subcategoria) || cmpTexto(a.nombre, b.nombre);
+      return cmpTexto(a.subcategoria, b.subcategoria) || cmpTexto(a.subsubcategoria, b.subsubcategoria) || cmpTexto(a.nombre, b.nombre);
     });
-  }, [productosDeCategoria, subcategoriaActiva, categoriaActiva, ordenFiltro]);
+  }, [productosDeCategoria, subcategoriaActiva, subsubcategoriaActiva, categoriaActiva, ordenFiltro]);
 
   const paginasTotalesCalculadas = Math.ceil(productosFinales.length / PRODUCTOS_POR_PAGINA) || 1;
 
@@ -243,11 +279,14 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
   }, [productosFinales, paginaActual]);
 
   const grupos = useMemo(() => {
-    if (!(ordenFiltro === 'carpeta' && categoriaActiva !== 'todos' && subcategoriaActiva === 'todos')) return null;
-    const etiquetas = new Map(subsDe(categoriaActiva).map(s => [s.key, s.label]));
+    if (!(ordenFiltro === 'carpeta' && categoriaActiva !== 'todos' && subcategoriaActiva !== SIN_SUB)) return null;
+    const esNivelSub = subcategoriaActiva !== 'todos';
+    const etiquetas = new Map((esNivelSub ? subsubsDe(categoriaActiva, subcategoriaActiva) : subsDe(categoriaActiva)).map(s => [s.key, s.label]));
     const m = new Map<string, Producto[]>();
     productosPaginadosLocal.forEach(p => {
-      const k = (p.subcategoria || '').trim().toLowerCase() || SIN_SUB;
+      const k = esNivelSub
+        ? ((p.subsubcategoria || '').trim().toLowerCase() || SIN_SUB)
+        : ((p.subcategoria || '').trim().toLowerCase() || SIN_SUB);
       if (!m.has(k)) m.set(k, []);
       m.get(k)!.push(p);
     });
@@ -257,7 +296,7 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
       titulo: k === SIN_SUB ? 'Otros productos' : (etiquetas.get(k) || capitalizar(k)),
       items
     }));
-  }, [productosPaginadosLocal, ordenFiltro, categoriaActiva, subcategoriaActiva, subcategoriasDB]);
+  }, [productosPaginadosLocal, ordenFiltro, categoriaActiva, subcategoriaActiva, subcategoriasDB, subsubcategoriasDB]);
 
   const abrirModalProducto = (p: Producto) => {
     scrollRef.current = window.scrollY;
@@ -321,6 +360,7 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
     navegarCatalogo();
     setCategoriaActiva(catId);
     setSubcategoriaActiva('todos');
+    setSubsubcategoriaActiva('todos');
     if (catId !== 'todos') setAbiertas(prev => ({ ...prev, [catId]: true }));
   };
 
@@ -328,13 +368,21 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
     navegarCatalogo();
     setCategoriaActiva(catId);
     setSubcategoriaActiva(subId);
+    setSubsubcategoriaActiva('todos');
+  };
+
+  const manejarSeleccionSubsubcategoria = (catId: string, subId: string, subsubId: string) => {
+    navegarCatalogo();
+    setCategoriaActiva(catId);
+    setSubcategoriaActiva(subId);
+    setSubsubcategoriaActiva(subsubId);
   };
 
   const baseFila = (activa: boolean): React.CSSProperties => ({ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 14px', borderRadius: '12px', cursor: 'pointer', backgroundColor: activa ? `${azulModerno}12` : 'transparent', color: activa ? azulModerno : '#4b5563', fontWeight: activa ? 800 : 600, fontSize: '0.9rem', userSelect: 'none', transition: 'all 0.2s', marginBottom: '2px' });
 
   const renderCarpetaSidebar = (cat: any) => {
     const catId = String(cat.id).toLowerCase();
-    const info = conteosGlobales[catId] || { total: 0, subs: {}, sin: 0 };
+    const info = conteosGlobales[catId] || { total: 0, subs: {}, sin: 0, hijos: {} };
     const estaAbierta = abiertas[catId];
     const esCatActiva = categoriaActiva === catId && subcategoriaActiva === 'todos';
     const subcarpetas = subsDe(catId).filter(s => s.count > 0);
@@ -351,12 +399,29 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
         {estaAbierta && subcarpetas.length > 0 && (
           <div style={{ marginLeft: '24px', borderLeft: '2px solid #f3f4f6', paddingLeft: '12px', marginTop: '4px', marginBottom: '10px', display: 'flex', flexDirection: 'column' }}>
             {subcarpetas.map((sub) => {
-              const esSubActiva = categoriaActiva === catId && subcategoriaActiva === sub.key;
+              const esSubActiva = categoriaActiva === catId && subcategoriaActiva === sub.key && subsubcategoriaActiva === 'todos';
+              const hijos = subsubsDe(catId, sub.key).filter(h => h.count > 0);
               return (
-                <div key={sub.key} style={{ ...baseFila(esSubActiva), fontSize: '0.86rem', padding: '8px 12px' }} onClick={() => manejarSeleccionSubcategoria(catId, sub.key)} onMouseEnter={(e) => { if (!esSubActiva) e.currentTarget.style.color = azulModerno; }} onMouseLeave={(e) => { if (!esSubActiva) e.currentTarget.style.color = '#4b5563'; }}>
-                  <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: esSubActiva ? azulModerno : 'transparent', border: esSubActiva ? 'none' : '1px solid #cbd5e1', flexShrink: 0 }} />
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sub.label}</span>
-                  <span style={{ marginLeft: 'auto', fontSize: '0.75rem', color: '#9ca3af', fontWeight: 700 }}>{sub.count}</span>
+                <div key={sub.key}>
+                  <div style={{ ...baseFila(esSubActiva), fontSize: '0.86rem', padding: '8px 12px' }} onClick={() => manejarSeleccionSubcategoria(catId, sub.key)} onMouseEnter={(e) => { if (!esSubActiva) e.currentTarget.style.color = azulModerno; }} onMouseLeave={(e) => { if (!esSubActiva) e.currentTarget.style.color = '#4b5563'; }}>
+                    <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: esSubActiva ? azulModerno : 'transparent', border: esSubActiva ? 'none' : '1px solid #cbd5e1', flexShrink: 0 }} />
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sub.label}</span>
+                    <span style={{ marginLeft: 'auto', fontSize: '0.75rem', color: '#9ca3af', fontWeight: 700 }}>{sub.count}</span>
+                  </div>
+                  {hijos.length > 0 && (
+                    <div style={{ marginLeft: '20px', borderLeft: '2px solid #f3f4f6', paddingLeft: '12px', marginTop: '2px', marginBottom: '6px', display: 'flex', flexDirection: 'column' }}>
+                      {hijos.map((hijo) => {
+                        const esHijoActivo = categoriaActiva === catId && subcategoriaActiva === sub.key && subsubcategoriaActiva === hijo.key;
+                        return (
+                          <div key={hijo.key} style={{ ...baseFila(esHijoActivo), fontSize: '0.82rem', padding: '7px 12px' }} onClick={() => manejarSeleccionSubsubcategoria(catId, sub.key, hijo.key)} onMouseEnter={(e) => { if (!esHijoActivo) e.currentTarget.style.color = azulModerno; }} onMouseLeave={(e) => { if (!esHijoActivo) e.currentTarget.style.color = '#4b5563'; }}>
+                            <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: esHijoActivo ? azulModerno : 'transparent', border: esHijoActivo ? 'none' : '1px solid #cbd5e1', flexShrink: 0 }} />
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{hijo.label}</span>
+                            <span style={{ marginLeft: 'auto', fontSize: '0.75rem', color: '#9ca3af', fontWeight: 700 }}>{hijo.count}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )
             })}
@@ -542,7 +607,8 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
           <nav className="migas">
             <button onClick={() => manejarSeleccionCategoria('todos')}>Inicio</button> » <button onClick={() => manejarSeleccionCategoria('todos')}>Productos</button>
             {categoriaActiva !== 'todos' && <> » <button onClick={() => manejarSeleccionCategoria(categoriaActiva)}>{etiquetaCategoriaActiva}</button></>}
-            {subcategoriaActiva !== 'todos' && subcategoriaActiva !== SIN_SUB && <> » <span>{capitalizar(subcategoriaActiva)}</span></>}
+            {subcategoriaActiva !== 'todos' && subcategoriaActiva !== SIN_SUB && <> » <button onClick={() => manejarSeleccionSubcategoria(categoriaActiva, subcategoriaActiva)}>{capitalizar(subcategoriaActiva)}</button></>}
+            {subsubcategoriaActiva !== 'todos' && <> » <span>{capitalizar(subsubcategoriaActiva)}</span></>}
           </nav>
 
           {categoriaActiva !== 'todos' && subcategoriaActiva === 'todos' && subcategoriasVisualesConConteo.length > 0 && (
@@ -556,6 +622,40 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+
+          {subsubVisualesConConteo.length > 0 && (
+            <div className="grid-subcategorias-visual">
+              <div
+                key="visual-subsub-todos"
+                className="card-subcat-visual"
+                style={{ borderColor: subsubcategoriaActiva === 'todos' ? azulModerno : undefined, borderWidth: subsubcategoriaActiva === 'todos' ? 2 : undefined, boxShadow: subsubcategoriaActiva === 'todos' ? `0 0 0 3px ${azulModerno}30` : undefined }}
+                onClick={() => manejarSeleccionSubcategoria(categoriaActiva, subcategoriaActiva)}
+              >
+                <img src={subsubVisualesConConteo[0].imagen || '/imagenes/banner.jpg'} alt="Todos" loading="lazy" />
+                <div className="titulo-subcat-visual">
+                  <h4 style={{ margin: 0, fontSize: '0.9rem', fontWeight: '800', color: '#1f2937', textTransform: 'uppercase' }}>Todos</h4>
+                  <span style={{ fontSize: '0.75rem', color: azulModerno, fontWeight: '700' }}>{totalSubcategoriaActiva} PRODUCTOS</span>
+                </div>
+              </div>
+              {subsubVisualesConConteo.map(sub => {
+                const activo = subsubcategoriaActiva === sub.key;
+                return (
+                  <div
+                    key={`visual-subsub-${sub.key}`}
+                    className="card-subcat-visual"
+                    style={{ borderColor: activo ? azulModerno : undefined, borderWidth: activo ? 2 : undefined, boxShadow: activo ? `0 0 0 3px ${azulModerno}30` : undefined }}
+                    onClick={() => manejarSeleccionSubsubcategoria(categoriaActiva, subcategoriaActiva, sub.key)}
+                  >
+                    <img src={sub.imagen || '/imagenes/banner.jpg'} alt={sub.label} loading="lazy" />
+                    <div className="titulo-subcat-visual">
+                      <h4 style={{ margin: 0, fontSize: '0.9rem', fontWeight: '800', color: '#1f2937', textTransform: 'uppercase' }}>{sub.label}</h4>
+                      <span style={{ fontSize: '0.75rem', color: azulModerno, fontWeight: '700' }}>{sub.count} PRODUCTOS</span>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
 
@@ -718,6 +818,7 @@ function DetalleProducto({ producto, azulModerno, cantidades, cambiarCantidad, a
         <button onClick={volverAlCatalogo}>Inicio</button> » <button onClick={volverAlCatalogo}>Productos</button>
         {producto.categoria && <> » <span>{capitalizar(producto.categoria.replace(/_/g, ' '))}</span></>}
         {producto.subcategoria && producto.subcategoria !== SIN_SUB && <> » <span>{capitalizar(producto.subcategoria)}</span></>}
+        {producto.subsubcategoria && <> » <span>{capitalizar(producto.subsubcategoria)}</span></>}
       </nav>
 
       <div style={{ display: 'flex', gap: '28px', alignItems: 'flex-start', flexWrap: 'wrap', background: '#fff', border: '1px solid #f3f4f6', borderRadius: '20px', padding: '20px' }}>
@@ -728,7 +829,7 @@ function DetalleProducto({ producto, azulModerno, cantidades, cambiarCantidad, a
         </div>
         <div style={{ flex: '1 1 340px', minWidth: '280px' }}>
           <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: azulModerno, fontWeight: '800', letterSpacing: '1px' }}>
-            {capitalizar((producto.categoria || '').replace(/_/g, ' '))}{producto.subcategoria && producto.subcategoria !== SIN_SUB ? ` » ${capitalizar(producto.subcategoria)}` : ''}
+            {capitalizar((producto.categoria || '').replace(/_/g, ' '))}{producto.subcategoria && producto.subcategoria !== SIN_SUB ? ` » ${capitalizar(producto.subcategoria)}` : ''}{producto.subsubcategoria ? ` » ${capitalizar(producto.subsubcategoria)}` : ''}
           </span>
           <h2 style={{ margin: '6px 0 10px', fontSize: '1.6rem', fontWeight: '900', color: '#1f2937', lineHeight: 1.3 }}>{producto.nombre}</h2>
           <div style={{ fontSize: '1.5rem', fontWeight: '900', color: '#111827', marginBottom: '14px' }}>${Number(producto.precio).toLocaleString('es-AR')}</div>
