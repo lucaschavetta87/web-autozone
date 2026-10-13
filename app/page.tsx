@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import WhatsAppChat from '../components/WhatsAppChat';
 import { FaCheckCircle, FaMapMarkerAlt, FaPhoneAlt, FaClock, FaTruck, FaShieldAlt, FaPercent, FaStar } from 'react-icons/fa';
@@ -11,6 +11,9 @@ import CatalogoView from '../components/CatalogoView';
 import CartSidebar from '../components/CartSidebar';
 import NosotrosView from '../components/NosotrosVIew';
 import ContactoView from '../components/ContactoView';
+import PortadaCategorias from '../components/PortadaCategorias';
+import CarruselNovedades from '../components/CarruselNovedades';
+import CarruselCategorias from '../components/CarruselCategorias';
 
 // 1. NUEVAS INTERFACES (Compatibles con CatalogoView)
 interface Variedad {
@@ -54,6 +57,18 @@ interface CategoriaPortada {
   count: number;
 }
 
+// Filas de la tabla `portada_web`, configuradas desde el sistema de gestion.
+interface ItemPortada {
+  id: number;
+  tipo: string;
+  orden: number;
+  stock_id: number | null;
+  imagen_url: string | null;
+  precio_oferta: number | null;
+  titulo: string | null;
+  activo: boolean;
+}
+
 const CATEGORIAS_PRINCIPALES: CategoriaPortada[] = [
   { id: 'aromanza', label: 'Aromanza', imagen: '/imagenes/aromanza.jpg', descripcion: 'Sahumerios y esencias', count: 0 },
   { id: 'sagrada_madre', label: 'Sagrada Madre', imagen: '/imagenes/sagrada-madre.jpg', descripcion: 'Sahumerios ecológicos', count: 0 },
@@ -90,6 +105,11 @@ export default function DistribuidoraIndiaMendoza() {
   const [paginaActual, setPaginaActual] = useState(1);
   const productosPorPagina = 8;
 
+  // --- ESTADO DE LA PORTADA CONFIGURADA DESDE EL SISTEMA ---
+  const [filasNovedades, setFilasNovedades] = useState<ItemPortada[]>([]);
+  const [filasOfertas, setFilasOfertas] = useState<ItemPortada[]>([]);
+  const [bannersHero, setBannersHero] = useState<string[]>([]);
+
   // --- ESTADO DEL SLIDER DE IMÁGENES DE FONDO ---
   const [imagenFondoIndex, setImagenFondoIndex] = useState(0);
   const imagenesFondo = useMemo(() => [
@@ -99,16 +119,6 @@ export default function DistribuidoraIndiaMendoza() {
     '/imagenes/iluminarte.webp',
     '/imagenes/bazar.webp'
   ], []);
-
-  // Efecto para cambiar la imagen de fondo cada 5 segundos
-  useEffect(() => {
-    if (vista === 'inicio') {
-      const intervalo = setInterval(() => {
-        setImagenFondoIndex((prev) => (prev + 1) % imagenesFondo.length);
-      }, 5000); // 5000ms = 5 segundos
-      return () => clearInterval(intervalo);
-    }
-  }, [vista, imagenesFondo.length]);
 
   // RECUPERAR RESPALDO DEL CARRITO SI DEVUELVE MERCADO PAGO
   useEffect(() => {
@@ -160,6 +170,30 @@ export default function DistribuidoraIndiaMendoza() {
       const { data: categorias, error: categoriasError } = await supabase
         .from('categorias')
         .select('*');
+
+      // Portada administrada desde el sistema de gestion.
+      // Si la tabla todavia no existe o falla, la web sigue con los valores por defecto.
+      const { data: portada, error: portadaError } = await supabase
+        .from('portada_web')
+        .select('*')
+        .eq('activo', true)
+        .order('orden', { ascending: true });
+
+      if (portadaError) {
+        console.warn('Tabla portada_web no disponible, se usan valores por defecto:', portadaError.message);
+        setFilasNovedades([]);
+        setFilasOfertas([]);
+        setBannersHero([]);
+      } else if (portada) {
+        const filas = portada as ItemPortada[];
+        setFilasNovedades(filas.filter(f => f.tipo === 'novedad'));
+        setFilasOfertas(filas.filter(f => f.tipo === 'oferta'));
+        setBannersHero(
+          portada
+            .filter(f => f.tipo === 'banner' && f.imagen_url)
+            .map(f => f.imagen_url as string)
+        );
+      }
 
       if (categoriasError) {
         console.error('Error cargando categorías:', categoriasError);
@@ -253,6 +287,25 @@ export default function DistribuidoraIndiaMendoza() {
       .sort((a, b) => a.label.localeCompare(b.label, 'es', { sensitivity: 'base' }));
   }, [categoriasBase, conteoProductosPorCategoria, productosBase]);
 
+  // Categorías para el carrusel grande: cada una con fotos de productos
+  // reales que tiene adentro, para que se vea "de qué trata" la categoría.
+  const categoriasCarrusel = useMemo(() => {
+    const MAX_FOTOS = 10;
+
+    return [...categoriasPrincipales, ...categoriasAdicionales]
+      .map((categoria) => {
+        const idCat = normalizarCategoria(categoria.id);
+        const productos = productosBase
+          .filter((p) => normalizarCategoria(p.categoria) === idCat)
+          .filter((p) => p.img && !p.sin_stock)
+          .slice(0, MAX_FOTOS)
+          .map((p) => ({ id: p.id, nombre: p.nombre, img: p.img }));
+
+        return { ...categoria, productos };
+      })
+      .filter((categoria) => categoria.productos.length > 0);
+  }, [categoriasPrincipales, categoriasAdicionales, productosBase]);
+
   const abrirCategoria = (categoriaId: string) => {
     setCategoriaActiva(categoriaId);
     setBusquedaTermino('');
@@ -272,8 +325,66 @@ export default function DistribuidoraIndiaMendoza() {
   const novedadesMarquee = useMemo(() => {
     if (productosBase.length === 0) return [];
     const topNovedades = productosBase.slice(0, 10);
-    return [...topNovedades, ...topNovedades, ...topNovedades]; 
+    return [...topNovedades, ...topNovedades, ...topNovedades];
   }, [productosBase]);
+
+  // --- CRUCE ENTRE LA CONFIGURACION DE PORTADA Y EL CATALOGO ---
+  // Las filas de portada_web guardan stock_id; el catalogo real ya esta mapeado.
+  const resolverProductosPortada = useCallback((filas: ItemPortada[]) => {
+    const resueltos: { producto: Producto; precioOferta?: number | null }[] = [];
+    filas.forEach(fila => {
+      if (fila.stock_id == null) return;
+      const producto = productosBase.find(p => Number(p.id) === Number(fila.stock_id));
+      if (!producto) return; // el producto fue borrado del stock
+      resueltos.push({ producto, precioOferta: fila.precio_oferta ?? null });
+    });
+    return resueltos;
+  }, [productosBase]);
+
+  // Si el gestor no selecciono nada, se cae al criterio actual: los ultimos
+  // por id, que es el mismo criterio que usa el catalogo para "novedades".
+  const novedadesFinales = useMemo(() => {
+    if (filasNovedades.length > 0) return resolverProductosPortada(filasNovedades);
+    return [...productosBase]
+      .sort((a, b) => Number(b.id) - Number(a.id))
+      .slice(0, 12)
+      .map(producto => ({ producto, precioOferta: null }));
+  }, [filasNovedades, productosBase, resolverProductosPortada]);
+
+  const ofertasFinales = useMemo(() => {
+    if (filasOfertas.length === 0) return [];
+    return resolverProductosPortada(filasOfertas);
+  }, [filasOfertas, resolverProductosPortada]);
+
+  // Si el gestor no cargo banners, se usan las imagenes que ya estan en /imagenes
+  const imagenesHeroFinales = useMemo(() => {
+    if (bannersHero.length > 0) return bannersHero;
+    return imagenesFondo;
+  }, [bannersHero, imagenesFondo]);
+
+  // Efecto para cambiar la imagen de fondo cada 5 segundos
+  useEffect(() => {
+    if (vista === 'inicio' && imagenesHeroFinales.length > 0) {
+      const intervalo = setInterval(() => {
+        setImagenFondoIndex((prev) => (prev + 1) % imagenesHeroFinales.length);
+      }, 5000); // 5000ms = 5 segundos
+      return () => clearInterval(intervalo);
+    }
+  }, [vista, imagenesHeroFinales.length]);
+
+  // Si cambian los banners administrados, reiniciar el indice para no quedar fuera de rango
+  useEffect(() => {
+    setImagenFondoIndex(0);
+  }, [imagenesHeroFinales.length]);
+
+  // Precargar la imagen siguiente para que el cambio de fondo sea fluido
+  useEffect(() => {
+    if (imagenesHeroFinales.length <= 1) return;
+    const siguiente = imagenesHeroFinales[(imagenFondoIndex + 1) % imagenesHeroFinales.length];
+    if (!siguiente) return;
+    const img = new window.Image();
+    img.src = siguiente;
+  }, [imagenFondoIndex, imagenesHeroFinales]);
 
   // --- MANEJO DEL CARRITO (Actualizado para variedades y cantidad) ---
   const agregarAlCarrito = (p: Producto | any, cantidad: number = 1, variedad?: Variedad | null) => {
@@ -530,25 +641,26 @@ export default function DistribuidoraIndiaMendoza() {
                 justifyContent: 'center'
               }}>
                 
-                {/* Carrusel de Imágenes de Fondo */}
-                {imagenesFondo.map((img, index) => (
-                  <img
-                    key={img}
-                    src={img}
-                    alt={`Fondo ${index}`}
-                    style={{
-                      position: 'absolute',
-                      top: 0,
-                      left: 0,
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'cover',
-                      opacity: imagenFondoIndex === index ? 1 : 0,
-                      transition: 'opacity 1.5s ease-in-out',
-                      zIndex: -2
-                    }}
-                  />
-                ))}
+                {/* Carrusel de Imágenes de Fondo.
+                    Solo se monta la imagen activa: cargar todas juntas saturaba
+                    el ancho de banda y hacia que se vieran pixeladas al aparecer. */}
+                <img
+                  key={imagenesHeroFinales[imagenFondoIndex]}
+                  src={imagenesHeroFinales[imagenFondoIndex]}
+                  alt="Distribuidora India"
+                  fetchPriority="high"
+                  decoding="async"
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    objectPosition: 'center',
+                    zIndex: -2
+                  }}
+                />
 
                 {/* Capa oscura superpuesta para asegurar legibilidad */}
                 <div style={{
@@ -647,44 +759,52 @@ export default function DistribuidoraIndiaMendoza() {
                 </div>
               </section>
 
-              <section style={{ padding: '0 5% 80px', maxWidth: '1200px', margin: '0 auto' }}>
-                <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', backgroundColor: '#fffbeb', color: '#92400e', border: '1px solid #fcd34d', borderRadius: '999px', padding: '9px 18px', fontSize: '0.78rem', fontWeight: '900', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
-                    Distribuidor Oficial en Mendoza
-                  </div>
-                  <h2 style={{ fontSize: 'clamp(2rem, 4vw, 3rem)', color: '#111827', fontWeight: '900', margin: '18px 0 10px' }}>
-                    Explorá nuestras categorías
-                  </h2>
-                  <p style={{ maxWidth: '650px', margin: '0 auto', color: '#6b7280', fontSize: '1rem', lineHeight: 1.6 }}>
-                    Encontrá productos seleccionados de las marcas más queridas de la India, todos disponibles en nuestro catálogo.
-                  </p>
-                </div>
+              {/* CARRUSEL GRANDE DE CATEGORÍAS CON FOTOS DE PRODUCTOS */}
+              <CarruselCategorias
+                categorias={categoriasCarrusel}
+                onClickCategoria={abrirCategoria}
+                colorPrincipal={colorPrincipal}
+              />
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px' }}>
-                  {categoriasPrincipales.map((categoria) => (
-                    <button
-                      key={categoria.id}
-                      type="button"
-                      className="portada-card-marca"
-                      aria-label={`Ver categoría ${categoria.label}`}
-                      onClick={() => abrirCategoria(categoria.id)}
-                      style={{ backgroundImage: `url("${categoria.imagen}")` }}
-                    >
-                      <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '22px', color: '#ffffff' }}>
-                        <span style={{ color: '#fbbf24', fontSize: '0.72rem', fontWeight: '900', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-                          {categoria.descripcion}
-                        </span>
-                        <h3 style={{ margin: '6px 0 5px', fontSize: '1.35rem', fontWeight: '900' }}>
-                          {categoria.label}
-                        </h3>
-                        <span style={{ color: 'rgba(255,255,255,0.85)', fontSize: '0.82rem', fontWeight: '700' }}>
-                          {categoria.count} {categoria.count === 1 ? 'producto' : 'productos'} · Ver categoría →
-                        </span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </section>
+              {/* CATEGORÍAS PRINCIPALES - GRANDE 2x2 CON ICONOS */}
+              <PortadaCategorias
+                categorias={categoriasPrincipales}
+                onClickCategoria={abrirCategoria}
+              />
+
+              {/* ÚLTIMOS INGRESOS - CARRUSEL AUTOMÁTICO */}
+              {novedadesFinales.length > 0 && (
+                <CarruselNovedades
+                  items={novedadesFinales}
+                  onAgregar={agregarAlCarrito}
+                  onVerProducto={(p) => {
+                    if (p === null) { abrirCategoria('todos'); return; }
+                    setBusquedaTermino(p.nombre);
+                    setVista('catalogo');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  colorPrincipal={colorPrincipal}
+                />
+              )}
+
+              {/* OFERTAS IMPERDIBLES */}
+              {ofertasFinales.length > 0 && (
+                <CarruselNovedades
+                  items={ofertasFinales}
+                  onAgregar={agregarAlCarrito}
+                  onVerProducto={(p) => {
+                    if (p === null) { abrirCategoria('todos'); return; }
+                    setBusquedaTermino(p.nombre);
+                    setVista('catalogo');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  colorPrincipal="#ef4444"
+                  titulo="Ofertas"
+                  subtitulo="¡Ofertas imperdibles!"
+                  descripcion="Productos con precio especial por tiempo limitado."
+                  badgeTexto="Oferta"
+                />
+              )}
 
               {categoriasAdicionales.length > 0 && (
                 <section style={{ padding: '0 5% 85px', maxWidth: '1200px', margin: '0 auto' }}>

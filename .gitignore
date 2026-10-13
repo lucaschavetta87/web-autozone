@@ -1,3 +1,10 @@
 node_modules
 .next
 next-env.d.ts
+
+# variables de entorno (no se suben, se copian desde .env.example)
+.env*
+!.env.example
+
+.vercel
+*.tsbuildinfo
