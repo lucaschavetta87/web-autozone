@@ -277,13 +277,13 @@ export default function Navbar({
           }
           .logo-nav-left { justify-self: start; }
           .nav-right-container { justify-self: end; }
-          .titulo-marca { font-size: 1.15rem !important; }
+          .titulo-marca { font-size: 1.35rem !important; }
         }
         @media (max-width: 480px) {
-          .titulo-marca { font-size: 1rem !important; }
+          .titulo-marca { font-size: 1.2rem !important; }
         }
         @media (max-width: 360px) {
-          .titulo-marca { font-size: 0.9rem !important; }
+          .titulo-marca { font-size: 1.05rem !important; }
         }
         @media (min-width: 901px) {
           .mobile-menu-button { display: none; }
