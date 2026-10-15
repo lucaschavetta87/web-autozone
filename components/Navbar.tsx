@@ -80,14 +80,15 @@ export default function Navbar({
         /* Ancho con vw (no con %) para que no dependa del contenedor. */
         .barra-india > .card-nav { width: min(1680px, calc(100vw - 28px)); }
 
-        /* El buscador va dentro de la barra, a la derecha del logo (que queda
-           clavado en el centro exacto). En pantallas chicas no entra: se
-           usa el atajo "/" (ver BuscarCatalogo). */
+        /* El buscador va en la columna del medio, o sea CENTRADO en la barra. El
+           logo+título queda a su izquierda, centrado en el espacio entre el
+           botón de menú y el buscador. En pantallas chicas no entra: se usa
+           el atajo "/" (ver BuscarCatalogo). */
         .barra-india__buscador {
-          grid-column: 3;
-          justify-self: start;
+          grid-column: 2;
+          justify-self: center;
           display: none;
-          width: clamp(200px, 24vw, 420px);
+          width: clamp(180px, 22vw, 380px);
         }
         @media (min-width: 901px) {
           .barra-india__buscador { display: block; }
