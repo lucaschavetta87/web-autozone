@@ -2,6 +2,13 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { FaShoppingCart, FaArrowLeft, FaFilter, FaCheck } from 'react-icons/fa';
 import { supabase } from '../lib/supabase';
+// Entrada escalonada al hacer scroll (React Bits + GSAP). Solo se usa en el
+// catálogo: la portada no se anima.
+import AnimatedContentRaw from './AnimatedContent.jsx';
+
+// AnimatedContent viene en JS plano (código original de React Bits): TypeScript
+// infiere mal sus props opcionales, así que lo usamos sin tipar.
+const AnimatedContent = AnimatedContentRaw as any;
 
 interface Variedad {
   id: string;
@@ -607,6 +614,15 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
         }
       `}</style>
 
+      <AnimatedContent
+        distance={70}
+        duration={0.7}
+        ease="power3.out"
+        blur={6}
+        stagger={0.09}
+        threshold={0.15}
+        once
+      >
       <div className="grid-marcas">
         {marcasPrincipales.map((marca) => {
           const esActiva = String(categoriaActiva).toLowerCase() === marca.id.toLowerCase();
@@ -621,6 +637,7 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
           );
         })}
       </div>
+      </AnimatedContent>
 
       <div className="layout-catalogo">
         <aside className="sidebar-filtros">
@@ -769,17 +786,38 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
             <div style={{ textAlign: 'center', padding: '60px 20px', color: '#6b7280', fontSize: '1rem', border: '1px dashed #d1d5db', borderRadius: '20px' }}>No se encontraron artículos con estos filtros.</div>
           ) : grupos ? (
             grupos.map(g => (
-              <div key={g.key} className="grupo-productos">
-                <div className="cabecera-grupo"><h3>{g.titulo}</h3><span>{g.items.length} {g.items.length === 1 ? 'producto' : 'productos'}</span></div>
-                <div className="grid-productos">
-                  {g.items.map((p) => <TarjetaProducto key={p.id} p={p} azulModerno={azulModerno} abrirModalProducto={abrirModalProducto} agregar={agregar} />)}
+              <AnimatedContent
+                key={g.key}
+                distance={60}
+                duration={0.75}
+                ease="power3.out"
+                blur={5}
+                threshold={0.12}
+                once
+              >
+                <div className="grupo-productos">
+                  <div className="cabecera-grupo"><h3>{g.titulo}</h3><span>{g.items.length} {g.items.length === 1 ? 'producto' : 'productos'}</span></div>
+                  <div className="grid-productos">
+                    {g.items.map((p) => <TarjetaProducto key={p.id} p={p} azulModerno={azulModerno} abrirModalProducto={abrirModalProducto} agregar={agregar} />)}
+                  </div>
                 </div>
-              </div>
+              </AnimatedContent>
             ))
           ) : (
-            <div className="grid-productos">
-              {productosPaginadosLocal.map((p) => <TarjetaProducto key={p.id} p={p} azulModerno={azulModerno} abrirModalProducto={abrirModalProducto} agregar={agregar} />)}
-            </div>
+            <AnimatedContent
+              distance={70}
+              duration={0.7}
+              ease="power3.out"
+              blur={5}
+              stagger={0.05}
+              staggerFrom="start"
+              threshold={0.08}
+              once
+            >
+              <div className="grid-productos">
+                {productosPaginadosLocal.map((p) => <TarjetaProducto key={p.id} p={p} azulModerno={azulModerno} abrirModalProducto={abrirModalProducto} agregar={agregar} />)}
+              </div>
+            </AnimatedContent>
           )}
 
           {paginasTotalesCalculadas > 1 && (

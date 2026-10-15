@@ -100,6 +100,33 @@ export default function Navbar({
           .barra-india__buscador { top: 50%; transform: translateY(-50%); }
         }
 
+        /* Botón del carrito: más chico que el slot cta por defecto de
+           CardNav (que usa toda la altura de la barra y 16px de padding).
+           En pantallas angostas el botón va abajo del menú y sí ocupa todo
+           el ancho, así que ahí se deja el tamaño original. */
+        .barra-india .card-nav__cta {
+          height: 40px;
+          padding: 0 13px;
+          font-size: 0.8rem;
+          gap: 6px;
+        }
+        .barra-india .card-nav__cta--wide {
+          height: 44px;
+          padding: 0 13px;
+          font-size: 0.85rem;
+        }
+        .barra-india .card-nav__cta--carrito {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+        }
+        .barra-india .card-nav__carrito-badge {
+          min-width: 17px;
+          height: 17px;
+          padding: 0 4px;
+          font-size: 0.62rem;
+        }
+
         /* Deja aire arriba del contenido para que nada quede bajo la barra. */
         @media (min-width: 901px) {
           .barra-india + * { padding-top: 104px !important; }
@@ -150,7 +177,7 @@ export default function Navbar({
         cta={{
           label: (
             <span className="card-nav__cta--carrito">
-              <FaShoppingCart size={16} />
+              <FaShoppingCart size={14} />
               <span>Carrito</span>
               {cantidadTotal > 0 && <span className="card-nav__carrito-badge">{cantidadTotal}</span>}
             </span>
