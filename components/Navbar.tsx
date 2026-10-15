@@ -62,32 +62,33 @@ export default function Navbar({
   return (
     <div className="barra-india">
       <style>{`
-        /* Barra superior flotante: la píldora de CardNav centrada y, en
-           escritorio grande, el buscador a su izquierda. */
+        /* Barra superior flotante. Es un grid de 3 columnas (buscador /
+           píldora / hueco) para que la píldora quede SIEMPRE centrada en la
+           página: el buscador ocupa la columna izquierda sin empujarla. */
         .barra-india {
           position: fixed;
           top: 14px;
           left: 0;
           right: 0;
           z-index: 100;
-          display: flex;
+          display: grid;
+          grid-template-columns: 1fr auto 1fr;
           align-items: center;
-          justify-content: center;
-          gap: 12px;
           padding: 0 14px;
           pointer-events: none;
         }
         .barra-india > * { pointer-events: auto; }
-        /* La píldora se queda con su ancho máximo y el resto se lo queda el
-           buscador, así nunca se estiran raro en pantallas grandes. */
-        .barra-india > .card-nav { flex: 0 1 780px; min-width: 0; }
+        .barra-india > .card-nav { grid-column: 2; width: min(780px, 100%); min-width: 0; }
 
         /* El buscador vive fuera de la barra: en pantallas chicas no entra y
-           se usa el atajo "/" (ver BuscarCatalogo). */
+           se usa el atajo "/" (ver BuscarCatalogo). Cuando aparece se
+           alinea a la derecha de su columna, pegado a la píldora. */
         .barra-india__buscador {
+          grid-column: 1;
           display: none;
           width: 300px;
-          flex: none;
+          justify-self: end;
+          margin-right: 12px;
         }
         @media (min-width: 1140px) {
           .barra-india__buscador { display: block; }
