@@ -56,6 +56,8 @@ const MENU_LABEL = 'card-nav__menu-label';
 const WORD_OPEN = 'card-nav__word card-nav__word--open';
 const WORD_CLOSE = 'card-nav__word card-nav__word--close';
 const LOGO = 'card-nav__logo';
+const CENTRO = 'card-nav__centro';
+const SPACER = 'card-nav__spacer';
 const CTA = 'card-nav__cta';
 const CTA_WIDE = 'card-nav__cta card-nav__cta--wide';
 const CONTENT = 'card-nav__content';
@@ -129,6 +131,9 @@ const CardNav = ({
   logo,
   logoAlt = 'Logo',
   logoHref = '#',
+  /** Contenido extra que va al lado del logo, en el centro de la barra
+   *  (por ejemplo el buscador). Se oculta en pantallas angostas. */
+  centerExtra,
   items = DEFAULT_ITEMS,
   cta,
   theme = 'dark',
@@ -456,16 +461,15 @@ const CardNav = ({
             )}
           </button>
 
-          {logo && (
-            <LinkComponent href={logoHref} className={LOGO} aria-label={logoAlt}>
-              {typeof logo === 'string' ? <img src={logo} alt="" draggable={false} /> : logo}
-            </LinkComponent>
-          )}
+          {/* La marca (logo + centro) NO va dentro del panel: el panel recorta
+              con overflow:hidden y ahí se perdería el desplegable del buscador.
+              Por eso vive en una capa propia, por encima. */}
+          <span className={SPACER} />
 
           {cta && !narrow && ctaButton(cta, false)}
         </div>
 
-        <div ref={contentRef} id={contentId} className={CONTENT} aria-hidden={!open}>
+        <div id={contentId} ref={contentRef} className={CONTENT} aria-hidden={!open}>
           <div className={CARDS}>
             {items.map((item, index) => (
               <div
@@ -521,6 +525,17 @@ const CardNav = ({
         </div>
         <span className={RIM} />
       </nav>
+
+      {(logo || centerExtra) && (
+        <div className={CENTRO}>
+          {logo && (
+            <LinkComponent href={logoHref} className={LOGO} aria-label={logoAlt}>
+              {typeof logo === 'string' ? <img src={logo} alt="" draggable={false} /> : logo}
+            </LinkComponent>
+          )}
+          {centerExtra}
+        </div>
+      )}
     </div>
   );
 };

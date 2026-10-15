@@ -62,9 +62,8 @@ export default function Navbar({
   return (
     <div className="barra-india">
       <style>{`
-        /* Barra superior flotante: la píldora va centrada con flex y el buscador
-           sale del flujo, posicionado respecto al centro. Si el buscador
-           fuera un hermano normal en el flujo, la píldora se correría. */
+        /* Barra superior: la barra de CardNav ocupa todo el ancho de la pantalla y
+           dentro va [menú] [logo + título + buscador] [carrito]. */
         .barra-india {
           position: fixed;
           top: 14px;
@@ -79,25 +78,16 @@ export default function Navbar({
         }
         .barra-india > * { pointer-events: auto; }
         /* Ancho con vw (no con %) para que no dependa del contenedor. */
-        .barra-india > .card-nav { width: min(780px, calc(100vw - 28px)); }
+        .barra-india > .card-nav { width: min(1680px, calc(100vw - 28px)); }
 
-        /* El buscador vive fuera de la barra: en pantallas chicas no entra y
-           se usa el atajo "/" (ver BuscarCatalogo). Va anclado al borde
-           izquierdo de la píldora: mitad de su ancho + el separación. */
+        /* El buscador va dentro de la barra, al lado del logo. En pantallas
+           chicas no entra: se usa el atajo "/" (ver BuscarCatalogo). */
         .barra-india__buscador {
-          position: absolute;
           display: none;
-          width: 260px;
-          left: max(14px, calc(50% - 780px / 2 - 12px - 260px));
+          width: clamp(200px, 24vw, 420px);
         }
-        @media (min-width: 1240px) {
+        @media (min-width: 901px) {
           .barra-india__buscador { display: block; }
-        }
-
-        /* El buscador es angosto y de 42px de alto (más bajo que la píldora de 60px):
-           se centra verticalmente para quedar a la misma altura. */
-        @media (min-width: 1240px) {
-          .barra-india__buscador { top: 50%; transform: translateY(-50%); }
         }
 
         /* Botón del carrito: más chico que el slot cta por defecto de
@@ -133,24 +123,14 @@ export default function Navbar({
         }
       `}</style>
 
-      {onElegirProducto && onVerTodos && (
-        <div className="barra-india__buscador">
-          <BuscarCatalogo
-            productos={productos}
-            onElegirProducto={onElegirProducto}
-            onVerTodos={onVerTodos}
-          />
-        </div>
-      )}
-
       <CardNavUI
         theme="dark"
         surface="glass"
         openOn="click"
         cardEffect="rise"
-        maxWidth={780}
+        maxWidth={1680}
         cardHeight={150}
-        menuLabel
+        menuLabel={false}
         intro
         ariaLabel="Navegación principal"
         logoAlt="Distribuidora India — ir al inicio"
@@ -169,6 +149,17 @@ export default function Navbar({
               Distribuidora India
             </span>
           </span>
+        }
+        centerExtra={
+          onElegirProducto && onVerTodos && (
+            <div className="barra-india__buscador">
+              <BuscarCatalogo
+                productos={productos}
+                onElegirProducto={onElegirProducto}
+                onVerTodos={onVerTodos}
+              />
+            </div>
+          )
         }
         onLinkClick={(link: any) => {
           const destino = link?.id;

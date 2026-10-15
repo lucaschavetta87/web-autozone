@@ -142,11 +142,39 @@
   transform: translateY(0);
 }
 
+/* Centro de la barra: logo + contenido extra (buscador). Vive FUERA del panel
+   porque el panel recorta con overflow:hidden y el desplegable del buscador
+   se perdería. Es una capa sin fondo, por encima. */
+.card-nav__centro {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  height: var(--cn-bar);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  min-width: 0;
+  pointer-events: none;
+}
+
+.card-nav__centro > * {
+  pointer-events: auto;
+}
+
+/* Hueco que reserva la columna del medio en la barra. */
+.card-nav__spacer {
+  grid-column: 2;
+}
+
 .card-nav__logo {
   display: inline-flex;
   align-items: center;
   justify-self: center;
   height: var(--cn-logo);
+  flex: none;
   color: var(--cn-text);
   text-decoration: none;
   outline: none;
@@ -189,11 +217,12 @@
   grid-template-columns: auto 1fr auto;
 }
 
-.card-nav[data-narrow] .card-nav__logo {
-  grid-column: 1;
-  grid-row: 1;
-  justify-self: start;
+/* En angosto la marca se va a la izquierda y el menú a la derecha (el
+   buscador no entra). */
+.card-nav[data-narrow] .card-nav__centro {
+  justify-content: flex-start;
   padding-left: 14px;
+  gap: 0;
 }
 
 .card-nav[data-narrow] .card-nav__menu {
