@@ -2,11 +2,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FaShoppingCart } from 'react-icons/fa';
 import BuscarCatalogo from './BuscarCatalogo';
-import { Cinzel } from 'next/font/google';
+import { Dancing_Script } from 'next/font/google';
 import { gsap } from 'gsap';
 import './PillNav.css';
 
-const cinzel = Cinzel({ subsets: ['latin'], weight: ['600', '700'], display: 'swap' });
+// Dancing Script: la caligráfica que más se parece al lettering del favicon.
+const marcaFuente = Dancing_Script({ subsets: ['latin'], weight: ['400', '700'], display: 'swap' });
 
 interface NavbarProps {
   vista: string;
@@ -268,7 +269,7 @@ export default function Navbar({
         }
         @media (max-width: 600px) {
           .public-nav { padding: 0 4%; }
-          .logo-nav-left span { letter-spacing: 0.2em; font-size: 0.68rem; }
+          .logo-nav-left span { letter-spacing: 0.02em; font-size: 0.88rem; }
           .logo-nav-left img { height: 38px; margin-right: 8px; }
           .nav-right-container { gap: 8px; }
           .btn-carrito-publico { padding: 8px 11px; }
@@ -294,14 +295,16 @@ export default function Navbar({
           />
           <span
             style={{
-              fontFamily: cinzel.style.fontFamily,
+              fontFamily: marcaFuente.style.fontFamily,
               fontWeight: 700,
-              fontSize: '0.8rem',
-              letterSpacing: '0.3em',
-              textTransform: 'uppercase',
+              fontSize: '1.05rem',
+              letterSpacing: '0.04em',
+              lineHeight: 1,
+              color: '#A78BFA',
+              textShadow: '0 1px 8px rgba(167, 139, 250, 0.35)',
             }}
           >
-            DISTRIBUIDORA INDIA
+            Distribuidora India
           </span>
         </div>
 
