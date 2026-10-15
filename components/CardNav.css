@@ -144,7 +144,9 @@
 
 /* Centro de la barra: logo + contenido extra (buscador). Vive FUERA del panel
    porque el panel recorta con overflow:hidden y el desplegable del buscador
-   se perdería. Es una capa sin fondo, por encima. */
+   se perdería. Es una capa sin fondo, por encima.
+   El grid de 3 columnas (1fr / auto / 1fr) deja el logo clavado en el centro
+   exacto de la barra, y el buscador arrancando justo a su derecha. */
 .card-nav__centro {
   position: absolute;
   top: 0;
@@ -152,10 +154,9 @@
   right: 0;
   z-index: 20;
   height: var(--cn-bar);
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: center;
-  gap: 20px;
   min-width: 0;
   pointer-events: none;
 }
@@ -170,6 +171,7 @@
 }
 
 .card-nav__logo {
+  grid-column: 2;
   display: inline-flex;
   align-items: center;
   justify-self: center;
@@ -218,11 +220,13 @@
 }
 
 /* En angosto la marca se va a la izquierda y el menú a la derecha (el
-   buscador no entra). */
+   buscador no entra, así que el logo ocupa la primera columna). */
 .card-nav[data-narrow] .card-nav__centro {
-  justify-content: flex-start;
+  grid-template-columns: auto 1fr;
+}
+.card-nav[data-narrow] .card-nav__logo {
+  grid-column: 1;
   padding-left: 14px;
-  gap: 0;
 }
 
 .card-nav[data-narrow] .card-nav__menu {
