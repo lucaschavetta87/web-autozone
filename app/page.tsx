@@ -118,6 +118,9 @@ export default function DistribuidoraIndiaMendoza() {
   const [filasNovedades, setFilasNovedades] = useState<ItemPortada[]>([]);
   const [filasOfertas, setFilasOfertas] = useState<ItemPortada[]>([]);
   const [bannersHero, setBannersHero] = useState<string[]>([]);
+  // Evita el parpadeo inicial: hasta que no se sepa qué banners hay, no se pinta
+  // ninguno (si no, se ve la imagen local y salta a la de la base un segundo).
+  const [portadaResuelta, setPortadaResuelta] = useState(false);
 
   // --- ESTADO DEL SLIDER DE IMÁGENES DE FONDO ---
   const [imagenFondoIndex, setImagenFondoIndex] = useState(0);
@@ -199,6 +202,7 @@ export default function DistribuidoraIndiaMendoza() {
         setFilasNovedades([]);
         setFilasOfertas([]);
         setBannersHero([]);
+        setPortadaResuelta(true);
       } else if (portada) {
         const filas = portada as ItemPortada[];
         setFilasNovedades(filas.filter(f => f.tipo === 'novedad'));
@@ -208,6 +212,7 @@ export default function DistribuidoraIndiaMendoza() {
             .filter(f => f.tipo === 'banner' && f.imagen_url)
             .map(f => f.imagen_url as string)
         );
+        setPortadaResuelta(true);
       }
 
       if (categoriasError) {
@@ -395,15 +400,21 @@ export default function DistribuidoraIndiaMendoza() {
     return resolverProductosPortada(filasOfertas);
   }, [filasOfertas, resolverProductosPortada]);
 
-  // Si el gestor no cargo banners, se usan las imagenes que ya estan en /imagenes
+  // Se usan los banners que carga el gestor desde la base y, si no hay, los que
+  // ya venían en /imagenes. Antes solo se mostraba uno u otro grupo según
+  // hubiera banners, y eso provocaba un salto de imagen al cargar.
   const imagenesHeroFinales = useMemo(() => {
-    if (bannersHero.length > 0) return bannersHero;
-    return imagenesFondo;
+    const vistas = new Set<string>();
+    return [...bannersHero, ...imagenesFondo].filter((src) => {
+      if (!src || vistas.has(src)) return false;
+      vistas.add(src);
+      return true;
+    });
   }, [bannersHero, imagenesFondo]);
 
   // Efecto para cambiar la imagen de fondo cada 5 segundos
   useEffect(() => {
-    if (vista === 'inicio' && imagenesHeroFinales.length > 0) {
+    if (vista === 'inicio' && portadaResuelta && imagenesHeroFinales.length > 0) {
       const intervalo = setInterval(() => {
         // Dejamos la imagen actual como capa saliente y montamos la siguiente
         // encima, para que una se difumine mientras la otra entra.
@@ -412,7 +423,7 @@ export default function DistribuidoraIndiaMendoza() {
       }, 7000); // 7 segundos entre imagenes
       return () => clearInterval(intervalo);
     }
-  }, [vista, imagenesHeroFinales.length]);
+  }, [vista, imagenesHeroFinales.length, portadaResuelta]);
 
   // Cuando termina la transición retiramos la capa vieja del DOM
   useEffect(() => {
@@ -581,12 +592,12 @@ export default function DistribuidoraIndiaMendoza() {
            Se usan animaciones (y no transiciones) porque cada capa es un
            elemento nuevo: React lo monta de cero en cada cambio. */
         @keyframes heroEntra {
-          from { opacity: 0; filter: blur(16px); transform: scale(1.07); }
-          to   { opacity: 1; filter: blur(0px);  transform: scale(1); }
+          from { opacity: 0; transform: scale(1.06); }
+          to   { opacity: 1; transform: scale(1); }
         }
         @keyframes heroSale {
-          from { opacity: 1; filter: blur(0px);  transform: scale(1); }
-          to   { opacity: 0; filter: blur(16px); transform: scale(1.07); }
+          from { opacity: 1; transform: scale(1); }
+          to   { opacity: 0; transform: scale(1.02); }
         }
         .hero-fondo {
           will-change: opacity, filter, transform;
@@ -594,11 +605,11 @@ export default function DistribuidoraIndiaMendoza() {
         }
         .hero-fondo-activo {
           opacity: 1;
-          animation: heroEntra ${DURACION_TRANSICION_FONDO}ms ease-in-out both;
+          animation: heroEntra ${DURACION_TRANSICION_FONDO}ms cubic-bezier(0.33, 0, 0.2, 1) both;
         }
         .hero-fondo-saliente {
           opacity: 0;
-          animation: heroSale ${DURACION_TRANSICION_FONDO}ms ease-in-out both;
+          animation: heroSale ${DURACION_TRANSICION_FONDO}ms cubic-bezier(0.33, 0, 0.2, 1) both;
         }
         /* Si el visitante prefiere menos movimiento, fades simples sin difuminado */
         @media (prefers-reduced-motion: reduce) {
@@ -738,7 +749,7 @@ export default function DistribuidoraIndiaMendoza() {
                     Solo se montan la imagen activa y la que se va: cargar todas
                     juntas saturaba el ancho de banda. Al montar dos capas una
                     sobre otra se logra el desvanecido con difuminado. */}
-                {imagenFondoPrevia !== null && imagenesHeroFinales[imagenFondoPrevia] && (
+                {portadaResuelta && imagenesHeroFinales[imagenFondoPrevia ?? 0] && imagenFondoPrevia !== null && (
                   <img
                     key={`previa-${imagenFondoPrevia}-${imagenFondoIndex}`}
                     src={imagenesHeroFinales[imagenFondoPrevia]}
@@ -759,6 +770,7 @@ export default function DistribuidoraIndiaMendoza() {
                   />
                 )}
 
+                {portadaResuelta && imagenesHeroFinales[imagenFondoIndex] && (
                 <img
                   key={`activa-${imagenFondoIndex}`}
                   src={imagenesHeroFinales[imagenFondoIndex]}
@@ -777,6 +789,7 @@ export default function DistribuidoraIndiaMendoza() {
                     zIndex: -2
                   }}
                 />
+                )}
 
                 {/* Capa oscura superpuesta para asegurar legibilidad */}
                 <div style={{

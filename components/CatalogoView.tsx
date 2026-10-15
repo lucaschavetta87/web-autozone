@@ -420,7 +420,21 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
     setCategoriaActiva(catId);
     setSubcategoriaActiva('todos');
     setSubsubcategoriaActiva('todos');
+    // Si veníamos buscando algo, al elegir otra categoría la búsqueda se va:
+    // si no, el usuario cree que esa categoría no tiene lo que buscaba.
+    setBusquedaTermino('');
     if (catId !== 'todos') setAbiertas(prev => ({ ...prev, [catId]: true }));
+  };
+
+  // Vuelve el catálogo a su estado inicial (sin búsqueda ni filtros).
+  const limpiarFiltros = () => {
+    navegarCatalogo();
+    setCategoriaActiva('todos');
+    setSubcategoriaActiva('todos');
+    setSubsubcategoriaActiva('todos');
+    setBusquedaTermino('');
+    setOrdenFiltro('carpeta');
+    setPaginaActual(1);
   };
 
   const manejarSeleccionSubcategoria = (catId: string, subId: string) => {
@@ -610,7 +624,34 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
 
       <div className="layout-catalogo">
         <aside className="sidebar-filtros">
-          <input type="text" className="buscador-sidebar" placeholder={`🔍 BUSCAR PRODUCTO EN ... ${categoriaActiva === 'todos' ? 'todo' : etiquetaCategoriaActiva}...`} value={busquedaTermino} onChange={(e) => { navegarCatalogo(); setBusquedaTermino(e.target.value); }} aria-label="Buscar productos" />
+          <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+            <input
+              type="text"
+              className="buscador-sidebar"
+              placeholder={`🔍 BUSCAR PRODUCTO EN ... ${categoriaActiva === 'todos' ? 'todo' : etiquetaCategoriaActiva}...`}
+              value={busquedaTermino}
+              onChange={(e) => { navegarCatalogo(); setBusquedaTermino(e.target.value); setPaginaActual(1); }}
+              aria-label="Buscar productos"
+            />
+            {(busquedaTermino || categoriaActiva !== 'todos' || subcategoriaActiva !== 'todos' || subsubcategoriaActiva !== 'todos') && (
+              <button
+                type="button"
+                onClick={limpiarFiltros}
+                title="Quitar búsqueda y filtros"
+                aria-label="Limpiar búsqueda y filtros"
+                style={{
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  minWidth: '42px', height: '42px', borderRadius: '12px', cursor: 'pointer',
+                  border: '1px solid #e5e7eb', background: '#ffffff', color: '#6b7280',
+                  fontSize: '1.05rem', flexShrink: 0, transition: 'all 0.2s ease'
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#f1f5f9'; e.currentTarget.style.color = '#111827'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#ffffff'; e.currentTarget.style.color = '#6b7280'; }}
+              >
+                ✕
+              </button>
+            )}
+          </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '15px', color: '#000000' }}>
             <FaFilter size={16} color={azulModerno} />

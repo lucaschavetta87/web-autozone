@@ -3,7 +3,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { FaShoppingCart } from 'react-icons/fa';
 import BuscarCatalogo from './BuscarCatalogo';
 import { Dancing_Script } from 'next/font/google';
-import { gsap } from 'gsap';
 import './PillNav.css';
 
 // Dancing Script: la caligráfica que más se parece al lettering del favicon.
@@ -33,148 +32,20 @@ export default function Navbar({
   ];
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const circleRefs = useRef<any[]>([]);
-  const tlRefs = useRef<any[]>([]);
-  const activeTweenRefs = useRef<any[]>([]);
   const mobileMenuRef = useRef(null);
-  const navItemsRef = useRef(null);
-  const logoRef = useRef(null);
 
-  // Animaciones GSAP optimizadas con debounce en el resize
+  // El menú móvil se abre/cierra con CSS: antes usaba GSAP, que pesa 6 MB
+  // y hacía falta solo para animar el círculo de la navegación.
   useEffect(() => {
-    const layout = () => {
-      circleRefs.current.forEach((circle, index) => {
-        if (!circle?.parentElement) return;
+    if (!isMobileMenuOpen) return;
+    const alTeclear = (e: KeyboardEvent) => { if (e.key === 'Escape') setIsMobileMenuOpen(false); };
+    document.addEventListener('keydown', alTeclear);
+    return () => document.removeEventListener('keydown', alTeclear);
+  }, [isMobileMenuOpen]);
 
-        const pill = circle.parentElement;
-        const rect = pill.getBoundingClientRect();
-        const { width: w, height: h } = rect;
-        const R = ((w * w) / 4 + h * h) / (2 * h);
-        const D = Math.ceil(2 * R) + 2;
-        const delta = Math.ceil(R - Math.sqrt(Math.max(0, R * R - (w * w) / 4))) + 1;
-        const originY = D - delta;
+  const closeMobileMenu = () => setIsMobileMenuOpen(false);
 
-        circle.style.width = `${D}px`;
-        circle.style.height = `${D}px`;
-        circle.style.bottom = `-${delta}px`;
-
-        gsap.set(circle, {
-          xPercent: -50,
-          scale: 0,
-          transformOrigin: `50% ${originY}px`
-        });
-
-        const label = pill.querySelector('.pill-label');
-        const white = pill.querySelector('.pill-label-hover');
-
-        if (label) gsap.set(label, { y: 0 });
-        if (white) gsap.set(white, { y: h + 12, opacity: 0 });
-
-        tlRefs.current[index]?.kill();
-        const tl = gsap.timeline({ paused: true });
-
-        tl.to(circle, { scale: 1.2, xPercent: -50, duration: 0.4, ease: 'power2.out', overwrite: 'auto' }, 0);
-
-        if (label) {
-          tl.to(label, { y: -(h + 8), duration: 0.4, ease: 'power2.out', overwrite: 'auto' }, 0);
-        }
-
-        if (white) {
-          gsap.set(white, { y: Math.ceil(h + 100), opacity: 0 });
-          tl.to(white, { y: 0, opacity: 1, duration: 0.4, ease: 'power2.out', overwrite: 'auto' }, 0);
-        }
-
-        tlRefs.current[index] = tl;
-      });
-    };
-
-    layout();
-
-    let resizeTimer: any;
-    const onResize = () => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(layout, 150); // Evita sobrecarga de procesamiento al redimensionar
-    };
-    window.addEventListener('resize', onResize);
-
-    const menu = mobileMenuRef.current;
-    if (menu) {
-      gsap.set(menu, { visibility: 'hidden', opacity: 0, scaleY: 1 });
-    }
-
-    return () => {
-      window.removeEventListener('resize', onResize);
-      clearTimeout(resizeTimer);
-    };
-  }, []);
-
-  const handleEnter = (i: number) => {
-    const tl = tlRefs.current[i];
-    if (!tl) return;
-    activeTweenRefs.current[i]?.kill();
-    activeTweenRefs.current[i] = tl.tweenTo(tl.duration(), {
-      duration: 0.25,
-      ease: 'power2.out',
-      overwrite: 'auto'
-    });
-  };
-
-  const handleLeave = (i: number) => {
-    const tl = tlRefs.current[i];
-    if (!tl) return;
-    activeTweenRefs.current[i]?.kill();
-    activeTweenRefs.current[i] = tl.tweenTo(0, {
-      duration: 0.2,
-      ease: 'power2.out',
-      overwrite: 'auto'
-    });
-  };
-
-  // Función para cerrar el menú móvil con animación fluida antes de cambiar de estado
-  const closeMobileMenu = (callback?: () => void) => {
-    setIsMobileMenuOpen(false);
-    const menu = mobileMenuRef.current;
-    if (menu) {
-      gsap.to(menu, {
-        opacity: 0,
-        y: 10,
-        duration: 0.2,
-        ease: 'power2.out',
-        onComplete: () => {
-          gsap.set(menu, { visibility: 'hidden' });
-          callback?.();
-        }
-      });
-    } else {
-      callback?.();
-    }
-  };
-
-  const toggleMobileMenu = () => {
-    const newState = !isMobileMenuOpen;
-    const menu = mobileMenuRef.current;
-
-    if (newState) {
-      setIsMobileMenuOpen(true);
-      if (menu) {
-        gsap.set(menu, { visibility: 'visible' });
-        gsap.fromTo(
-          menu,
-          { opacity: 0, y: 10 },
-          { opacity: 1, y: 0, duration: 0.25, ease: 'power2.out', transformOrigin: 'top center' }
-        );
-      }
-    } else {
-      closeMobileMenu();
-    }
-  };
-
-  const cssVars = {
-    ['--base']: '#fff',
-    ['--pill-bg']: 'rgba(255,255,255,0.10)',
-    ['--hover-text']: '#120F17',
-    ['--pill-text']: '#fff'
-  } as React.CSSProperties;
+  const toggleMobileMenu = () => setIsMobileMenuOpen(!isMobileMenuOpen);
 
   return (
     <>
@@ -238,6 +109,10 @@ export default function Navbar({
           width: 100%;
           background: rgba(15, 18, 28, 0.97);
           backdrop-filter: blur(15px);
+          opacity: 0;
+          visibility: hidden;
+          transform: translateY(-10px);
+          transition: opacity 0.22s ease, transform 0.22s ease, visibility 0.22s;
           padding: 20px;
           display: flex;
           flex-direction: column;
@@ -254,13 +129,58 @@ export default function Navbar({
           padding: 10px;
           text-align: center;
         }
+        .mobile-menu-popover.abierto {
+          opacity: 1;
+          visibility: visible;
+          transform: translateY(0);
+        }
         .mobile-menu-link.is-active {
           color: #fbbf24;
           font-weight: 800;
         }
         
         @media (max-width: 900px) {
-          .desktop-pill-nav { display: none; }
+          /* Navegación por tabs: se lee mejor que una cápsula sobre el fondo negro
+           y no necesita JavaScript para la animación. */
+        .nav-tabs {
+          display: none;
+          align-items: center;
+          gap: 4px;
+        }
+        .nav-tab {
+          position: relative;
+          background: transparent;
+          border: none;
+          cursor: pointer;
+          color: rgba(255,255,255,0.68);
+          font-family: inherit;
+          font-size: 0.9rem;
+          font-weight: 600;
+          letter-spacing: 0.02em;
+          padding: 10px 14px;
+          border-radius: 8px;
+          transition: color 0.2s ease, background-color 0.2s ease;
+        }
+        .nav-tab:hover { color: #ffffff; background: rgba(255,255,255,0.07); }
+        .nav-tab:focus-visible { outline: 2px solid #A78BFA; outline-offset: 2px; }
+        .nav-tab.activo { color: #ffffff; font-weight: 700; }
+        /* Subrayado que crece desde el centro */
+        .nav-tab::after {
+          content: '';
+          position: absolute;
+          left: 12px;
+          right: 12px;
+          bottom: 2px;
+          height: 2px;
+          border-radius: 2px;
+          background: #A78BFA;
+          transform: scaleX(0);
+          transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .nav-tab.activo::after,
+        .nav-tab:hover::after { transform: scaleX(1); }
+        .nav-tab.activo::after { background: #fbbf24; }
+        @media (min-width: 901px) { .nav-tabs { display: flex; } }
           .mobile-menu-button { display: block; background: none; border: none; color: #fff; font-size: 1.5rem; cursor: pointer; }
         }
 
@@ -303,7 +223,7 @@ export default function Navbar({
       `}</style>
 
       <nav className="public-nav">
-        <div className="logo-nav-left" onClick={() => { setVista('inicio'); closeMobileMenu(); }} ref={logoRef}>
+        <div className="logo-nav-left" onClick={() => { setVista('inicio'); closeMobileMenu(); }}>
           <img 
             src="/PUEBLOSDELMUNDO.jpeg" 
             alt="Pueblos del Mundo" 
@@ -344,35 +264,19 @@ export default function Navbar({
           />
         )}
 
-        <div className="desktop-pill-nav" ref={navItemsRef}>
-          <div className="pill-nav" style={cssVars}>
-            <ul className="pill-list" role="menubar">
-              {items.map((item, i) => (
-                <li key={item.id} role="none">
-                  <button
-                    role="menuitem"
-                    className={`pill ${vista === item.id ? 'is-active' : ''}`}
-                    onClick={() => setVista(item.id as any)}
-                    onMouseEnter={() => handleEnter(i)}
-                    onMouseLeave={() => handleLeave(i)}
-                  >
-                    <span
-                      className="hover-circle"
-                      aria-hidden="true"
-                      ref={el => { circleRefs.current[i] = el; }}
-                    />
-                    <span className="label-stack">
-                      <span className="pill-label">{item.label}</span>
-                      <span className="pill-label-hover" aria-hidden="true">
-                        {item.label}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
+        <nav className="nav-tabs" aria-label="Navegación principal">
+          {items.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`nav-tab ${vista === item.id ? 'activo' : ''}`}
+              aria-current={vista === item.id ? 'page' : undefined}
+              onClick={() => setVista(item.id as any)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
 
         <div className="nav-right-container">
           <button className="btn-carrito-publico" onClick={() => setMostrarCarrito(true)}>
@@ -395,15 +299,14 @@ export default function Navbar({
           </button>
         </div>
 
-        <div className="mobile-menu-popover" ref={mobileMenuRef} style={cssVars}>
+        <div className={`mobile-menu-popover ${isMobileMenuOpen ? 'abierto' : ''}`}>
           {items.map((item) => (
             <button
               key={item.id}
               className={`mobile-menu-link ${vista === item.id ? 'is-active' : ''}`}
               onClick={() => {
-                closeMobileMenu(() => {
-                  setVista(item.id as any);
-                });
+                setVista(item.id as any);
+                closeMobileMenu();
               }}
               style={{ background: 'transparent', border: 'none', width: '100%', cursor: 'pointer' }}
             >
