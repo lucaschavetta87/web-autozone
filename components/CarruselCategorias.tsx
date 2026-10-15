@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { FaArrowRight } from 'react-icons/fa';
+import { FaArrowRight, FaChevronLeft, FaChevronRight } from 'react-icons/fa';
 
 interface ProductoMini {
   id: number;
@@ -148,6 +148,40 @@ export default function CarruselCategorias({ categorias, onClickCategoria, color
           transition: all 0.3s ease;
         }
         .catc-punto.activo { width: 30px; background: #fbbf24; }
+        /* Flechas minimalistas para pasar de categoría a mano */
+        .catc-flecha {
+          position: absolute;
+          top: 50%;
+          transform: translateY(-50%);
+          z-index: 4;
+          width: 46px;
+          height: 46px;
+          border-radius: 999px;
+          border: 1px solid rgba(255, 255, 255, 0.28);
+          background: rgba(0, 0, 0, 0.32);
+          backdrop-filter: blur(8px);
+          color: #fff;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          opacity: 0.55;
+          transition: opacity 0.25s ease, background 0.25s ease, transform 0.25s ease;
+        }
+        .catc-flecha:hover,
+        .catc-flecha:focus-visible {
+          opacity: 1;
+          background: rgba(0, 0, 0, 0.62);
+          outline: none;
+        }
+        .catc-flecha:active { transform: translateY(-50%) scale(0.94); }
+        .catc-flecha--prev { left: 18px; }
+        .catc-flecha--next { right: 18px; }
+        @media (max-width: 700px) {
+          .catc-flecha { width: 40px; height: 40px; }
+          .catc-flecha--prev { left: 10px; }
+          .catc-flecha--next { right: 10px; }
+        }
       `}</style>
 
       <section style={{ padding: '0 5% 85px', maxWidth: '1200px', margin: '0 auto' }}>
@@ -165,7 +199,11 @@ export default function CarruselCategorias({ categorias, onClickCategoria, color
           </div>
         </div>
 
-        <div onMouseEnter={() => setPausado(true)} onMouseLeave={() => setPausado(false)}>
+        <div
+          style={{ position: 'relative' }}
+          onMouseEnter={() => setPausado(true)}
+          onMouseLeave={() => setPausado(false)}
+        >
           <button
             type="button"
             className="catc-slide"
@@ -234,6 +272,28 @@ export default function CarruselCategorias({ categorias, onClickCategoria, color
               </span>
             </div>
           </button>
+
+          {/* Flechas para pasar manualmente (solo si hay más de una categoría) */}
+          {conProductos.length > 1 && (
+            <>
+              <button
+                type="button"
+                className="catc-flecha catc-flecha--prev"
+                onClick={() => irA(indice - 1)}
+                aria-label="Categoría anterior"
+              >
+                <FaChevronLeft size={20} />
+              </button>
+              <button
+                type="button"
+                className="catc-flecha catc-flecha--next"
+                onClick={() => irA(indice + 1)}
+                aria-label="Categoría siguiente"
+              >
+                <FaChevronRight size={20} />
+              </button>
+            </>
+          )}
 
           {/* Indicadores */}
           {conProductos.length > 1 && (

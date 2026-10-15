@@ -1,13 +1,7 @@
 "use client";
 
 import React from 'react';
-import {
-  FaWind,        // Aromanza -> sahumerios
-  FaLeaf,        // Sagrada Madre -> ecologico
-  FaOm,          // Ganesha -> rituales
-  FaLightbulb,   // Iluminarte -> velas y fanales
-  FaArrowRight
-} from 'react-icons/fa';
+import { FaArrowRight } from 'react-icons/fa';
 
 interface Categoria {
   id: string;
@@ -16,15 +10,6 @@ interface Categoria {
   descripcion: string;
   count: number;
 }
-
-// Un icono tematico por categoria principal. La clave es el mismo id que se
-// usa para filtrar en el catalogo, asi que no afecta la logica de datos.
-const ICONOS: Record<string, React.ComponentType<{ size?: number | string; style?: React.CSSProperties }>> = {
-  aromanza: FaWind,
-  sagrada_madre: FaLeaf,
-  ganesha: FaOm,
-  iluminarte: FaLightbulb
-};
 
 interface PortadaCategoriasProps {
   categorias: Categoria[];
@@ -80,23 +65,6 @@ export default function PortadaCategorias({ categorias, onClickCategoria }: Port
         .cat-card .cat-titulo {
           text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85), 0 1px 3px rgba(0, 0, 0, 0.9);
         }
-        .cat-icon {
-          width: 62px;
-          height: 62px;
-          border-radius: 50%;
-          background: rgba(255, 255, 255, 0.14);
-          backdrop-filter: blur(8px);
-          border: 1px solid rgba(255, 255, 255, 0.35);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: #fbbf24;
-          transition: transform 0.35s ease, background 0.35s ease;
-        }
-        .cat-card:hover .cat-icon {
-          transform: scale(1.08);
-          background: rgba(251, 191, 36, 0.28);
-        }
         .cat-arrow {
           transition: transform 0.35s ease;
         }
@@ -129,7 +97,6 @@ export default function PortadaCategorias({ categorias, onClickCategoria }: Port
 
         <div className="cat-grid">
           {categorias.map((categoria) => {
-            const Icono = ICONOS[categoria.id] || FaWind;
             return (
               <button
                 key={categoria.id}
@@ -143,10 +110,6 @@ export default function PortadaCategorias({ categorias, onClickCategoria }: Port
                   position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
                   justifyContent: 'flex-end', padding: '28px', color: '#ffffff'
                 }}>
-                  <div className="cat-icon">
-                    <Icono size={28} />
-                  </div>
-
                   <span style={{
                     color: '#fbbf24', fontSize: '0.74rem', fontWeight: '900',
                     letterSpacing: '0.12em', textTransform: 'uppercase', marginTop: '16px'
