@@ -126,18 +126,24 @@ export default function BuscarCatalogo({ productos, onElegirProducto, onVerTodos
       <style>{`
         .buscador-nav { display: none; }
         @media (min-width: 901px) { .buscador-nav { display: block; } }
+        /* El buscador vive fuera de la barra negra (flota junto a la píldora),
+           así que necesita su propio fondo oscuro o queda invisible sobre las
+           zonas claras de la portada. Mismo cristal que la píldora. */
         .busc-campo {
           display: flex; align-items: center; gap: 9px;
-          background: rgba(255,255,255,0.10);
-          border: 1px solid rgba(255,255,255,0.16);
+          background: rgba(30, 28, 38, 0.72);
+          border: 1px solid rgba(255,255,255,0.14);
           border-radius: 999px;
           padding: 0 16px;
-          height: 42px;
+          height: 44px;
+          box-shadow: 0 10px 30px -14px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.07);
+          -webkit-backdrop-filter: blur(16px) saturate(1.4);
+          backdrop-filter: blur(16px) saturate(1.4);
           transition: background-color 0.2s ease, border-color 0.2s ease;
         }
         .busc-campo:focus-within {
-          background: rgba(255,255,255,0.16);
-          border-color: rgba(251,191,36,0.6);
+          background: rgba(38, 35, 46, 0.88);
+          border-color: rgba(167,139,250,0.7);
         }
         .busc-campo input {
           flex: 1; min-width: 0; background: transparent; border: none; outline: none;

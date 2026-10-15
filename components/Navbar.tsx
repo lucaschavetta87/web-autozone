@@ -62,36 +62,42 @@ export default function Navbar({
   return (
     <div className="barra-india">
       <style>{`
-        /* Barra superior flotante. Es un grid de 3 columnas (buscador /
-           píldora / hueco) para que la píldora quede SIEMPRE centrada en la
-           página: el buscador ocupa la columna izquierda sin empujarla. */
+        /* Barra superior flotante: la píldora va centrada con flex y el buscador
+           sale del flujo, posicionado respecto al centro. Si el buscador
+           fuera un hermano normal en el flujo, la píldora se correría. */
         .barra-india {
           position: fixed;
           top: 14px;
           left: 0;
           right: 0;
           z-index: 100;
-          display: grid;
-          grid-template-columns: 1fr auto 1fr;
+          display: flex;
           align-items: center;
+          justify-content: center;
           padding: 0 14px;
           pointer-events: none;
         }
         .barra-india > * { pointer-events: auto; }
-        .barra-india > .card-nav { grid-column: 2; width: min(780px, 100%); min-width: 0; }
+        /* Ancho con vw (no con %) para que no dependa del contenedor. */
+        .barra-india > .card-nav { width: min(780px, calc(100vw - 28px)); }
 
         /* El buscador vive fuera de la barra: en pantallas chicas no entra y
-           se usa el atajo "/" (ver BuscarCatalogo). Cuando aparece se
-           alinea a la derecha de su columna, pegado a la píldora. */
+           se usa el atajo "/" (ver BuscarCatalogo). Va anclado al borde
+           izquierdo de la píldora: mitad de su ancho + el separación. */
         .barra-india__buscador {
-          grid-column: 1;
+          position: absolute;
           display: none;
-          width: 300px;
-          justify-self: end;
-          margin-right: 12px;
+          width: 260px;
+          left: max(14px, calc(50% - 780px / 2 - 12px - 260px));
         }
-        @media (min-width: 1140px) {
+        @media (min-width: 1240px) {
           .barra-india__buscador { display: block; }
+        }
+
+        /* El buscador es angosto y de 42px de alto (más bajo que la píldora de 60px):
+           se centra verticalmente para quedar a la misma altura. */
+        @media (min-width: 1240px) {
+          .barra-india__buscador { top: 50%; transform: translateY(-50%); }
         }
 
         /* Deja aire arriba del contenido para que nada quede bajo la barra. */
