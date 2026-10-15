@@ -138,6 +138,17 @@ export default function DistribuidoraIndiaMendoza() {
     '/imagenes/bazar.webp'
   ], []);
 
+  // Precargar la primera foto del hero apenas monta, en paralelo a la consulta a
+  // Supabase. Así, cuando `portadaResuelta` se resuelve, la imagen ya está en
+  // caché y el hero se pinta al instante sobre el fondo oscuro (sin esperar la
+  // descarga). No pinta nada, solo calienta la caché: no genera parpadeo.
+  useEffect(() => {
+    const primera = imagenesFondo[0];
+    if (!primera) return;
+    const img = new window.Image();
+    img.src = primera;
+  }, [imagenesFondo]);
+
   // RECUPERAR RESPALDO DEL CARRITO SI DEVUELVE MERCADO PAGO
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -745,6 +756,22 @@ export default function DistribuidoraIndiaMendoza() {
                 justifyContent: 'center'
               }}>
                 
+                {/* Capa de fondo propio del hero (detrás de las fotos, z-index -4).
+                   Mientras Supabase responde o la foto no cargó, se ve este panel
+                   oscuro elegante en vez de gris. Va como capa negativa porque el
+                   <section> es position:relative con z-index:auto: un background
+                   en el section taparía las fotos (que tienen z-index -3/-2). */}
+                <div aria-hidden="true" style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  height: '100%',
+                  backgroundColor: '#1c1917',
+                  backgroundImage: 'linear-gradient(135deg, #1c1917 0%, #292524 55%, #1c1917 100%)',
+                  zIndex: -4
+                }} />
+
                 {/* Carrusel de Imágenes de Fondo.
                     Solo se montan la imagen activa y la que se va: cargar todas
                     juntas saturaba el ancho de banda. Al montar dos capas una
