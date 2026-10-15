@@ -135,13 +135,6 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
     window.scrollTo({ top: 200, behavior: 'smooth' });
   };
 
-  const marcasPrincipales = [
-    { id: 'todos', nombre: 'TODOS LOS PRODUCTOS', imagen: '/imagenes/banner1.webp', descripcion: 'Catálogo completo' },
-    { id: 'ganesha', nombre: 'AROMAS GANESHA', imagen: '/imagenes/ganesha.jpg', descripcion: 'Premium' },
-    { id: 'aromanza', nombre: 'AROMANZA', imagen: '/imagenes/aromanza.jpg', descripcion: 'Sahumerios y esencias' },
-    { id: 'iluminarte', nombre: 'ILUMINARTE', imagen: '/imagenes/iluminarte.jpg', descripcion: 'Velas y fanales' },
-    { id: 'sagrada_madre', nombre: 'SAGRADA MADRE', imagen: '/imagenes/sagrada-madre.jpg', descripcion: 'Sahumerios ecológicos' }
-  ];
 
   const imagenesSubcategorias: Record<string, string> = {
     'box kit sahumerios': '/imagenes/aromanza.jpg',
@@ -201,6 +194,36 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
   // Principales reales = las marcadas como es_principal en Supabase.
   // Sin esa columna, se usan las 4 de fábrica (CATEGORIAS_PRINCIPALES).
   const marcadasPrincipal = useMemo(() => categorias.filter((c: any) => c.es_principal === true), [categorias]);
+
+  // Cuadros de acceso rápido de arriba del catálogo.
+  // Las marcas salen de las categorías marcadas como principales en Supabase,
+  // así que el mismo grupo se ve acá y en el filtro de la izquierda.
+  const marcasPrincipales = useMemo(() => {
+    const EN_FABRICA: Record<string, { nombre: string; imagen: string; descripcion: string }> = {
+      aromanza: { nombre: 'AROMANZA', imagen: '/imagenes/aromanza.jpg', descripcion: 'Sahumerios y esencias' },
+      sagrada_madre: { nombre: 'SAGRADA MADRE', imagen: '/imagenes/sagrada-madre.jpg', descripcion: 'Sahumerios ecológicos' },
+      ganesha: { nombre: 'AROMAS GANESHA', imagen: '/imagenes/ganesha.jpg', descripcion: 'Premium' },
+      iluminarte: { nombre: 'ILUMINARTE', imagen: '/imagenes/iluminarte.jpg', descripcion: 'Velas y fanales' }
+    };
+    const sinMayusculas = (t: string) => String(t || '').toLowerCase();
+
+    const lista = marcadasPrincipal.length > 0
+      ? [...marcadasPrincipal]
+          .sort((a: any, b: any) => (Number(a.orden) || 0) - (Number(b.orden) || 0))
+          .map((c: any) => {
+            const id = String(c.id).toLowerCase();
+            const deFabrica = EN_FABRICA[id];
+            return {
+              id,
+              nombre: sinMayusculas(c.label).toUpperCase(),
+              imagen: String(c.imagen_url || '').trim() || deFabrica?.imagen || '/imagenes/banner1.webp',
+              descripcion: deFabrica?.descripcion || ''
+            };
+          })
+      : Object.entries(EN_FABRICA).map(([id, datos]) => ({ id, ...datos }));
+
+    return [{ id: 'todos', nombre: 'TODOS LOS PRODUCTOS', imagen: '/imagenes/banner1.webp', descripcion: 'Catálogo completo' }, ...lista];
+  }, [marcadasPrincipal]);
   const idsPrincipales = useMemo(() => {
     if (marcadasPrincipal.length === 0) return IDS_PRINCIPALES;
     const enFabrica = marcadasPrincipal
@@ -572,7 +595,7 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
 
       <div className="grid-marcas">
         {marcasPrincipales.map((marca) => {
-          const esActiva = categoriaActiva.toLowerCase() === marca.id.toLowerCase();
+          const esActiva = String(categoriaActiva).toLowerCase() === marca.id.toLowerCase();
           const count = marca.id === 'todos' ? productosFiltrados.length : conteosGlobales[marca.id.toLowerCase()]?.total || 0;
             
           return (
