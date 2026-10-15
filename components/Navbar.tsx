@@ -152,26 +152,26 @@ export default function Navbar({
           background: transparent;
           border: none;
           cursor: pointer;
-          color: rgba(255,255,255,0.68);
+          color: #ffffff;
           font-family: inherit;
-          font-size: 0.9rem;
-          font-weight: 600;
+          font-size: 0.92rem;
+          font-weight: 700;
           letter-spacing: 0.02em;
           padding: 10px 14px;
           border-radius: 8px;
           transition: color 0.2s ease, background-color 0.2s ease;
         }
-        .nav-tab:hover { color: #ffffff; background: rgba(255,255,255,0.07); }
+        .nav-tab:hover { color: #ffffff; background: rgba(255,255,255,0.10); }
         .nav-tab:focus-visible { outline: 2px solid #A78BFA; outline-offset: 2px; }
-        .nav-tab.activo { color: #ffffff; font-weight: 700; }
+        .nav-tab.activo { color: #ffffff; font-weight: 800; }
         /* Subrayado que crece desde el centro */
         .nav-tab::after {
           content: '';
           position: absolute;
           left: 12px;
           right: 12px;
-          bottom: 2px;
-          height: 2px;
+          bottom: 0px;
+          height: 3px;
           border-radius: 2px;
           background: #A78BFA;
           transform: scaleX(0);
