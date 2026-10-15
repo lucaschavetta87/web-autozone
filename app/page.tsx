@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import WhatsAppChat from '../components/WhatsAppChat';
 import { FaCheckCircle, FaMapMarkerAlt, FaPhoneAlt, FaClock, FaTruck, FaShieldAlt, FaPercent, FaStar } from 'react-icons/fa';
@@ -47,6 +47,8 @@ interface CategoriaBD {
   label?: string | null;
   nombre?: string | null;
   imagen_url?: string | null;
+  orden?: number | null;
+  es_principal?: boolean | null;
 }
 
 interface CategoriaPortada {
@@ -69,6 +71,11 @@ interface ItemPortada {
   activo: boolean;
 }
 
+// Duracion del desvanecido + difuminado entre fotos del hero
+const DURACION_TRANSICION_FONDO = 2000;
+
+// Fallback: se usa solo si la columna `es_principal` todavía no existe en
+// Supabase. Mientras tanto, estas 4 siguen siendo las principales de fábrica.
 const CATEGORIAS_PRINCIPALES: CategoriaPortada[] = [
   { id: 'aromanza', label: 'Aromanza', imagen: '/imagenes/aromanza.jpg', descripcion: 'Sahumerios y esencias', count: 0 },
   { id: 'sagrada_madre', label: 'Sagrada Madre', imagen: '/imagenes/sagrada-madre.jpg', descripcion: 'Sahumerios ecológicos', count: 0 },
@@ -112,6 +119,12 @@ export default function DistribuidoraIndiaMendoza() {
 
   // --- ESTADO DEL SLIDER DE IMÁGENES DE FONDO ---
   const [imagenFondoIndex, setImagenFondoIndex] = useState(0);
+  // Indice de la imagen que se esta yendo, para el desvanecido en dos capas
+  const [imagenFondoPrevia, setImagenFondoPrevia] = useState<number | null>(null);
+  // Ref espejo del indice: lo usa el intervalo sin depender del estado,
+  // para que el temporizador no se reinicie en cada cambio de imagen.
+  const imagenFondoIndexRef = useRef(0);
+  imagenFondoIndexRef.current = imagenFondoIndex;
   const imagenesFondo = useMemo(() => [
     '/imagenes/banner.webp',
     '/imagenes/aromanza.webp',
@@ -246,15 +259,39 @@ export default function DistribuidoraIndiaMendoza() {
     return conteos;
   }, [productosBase]);
 
+  // Categorías principales: vienen de Supabase (columna `es_principal`).
+  // Si esa columna todavía no existe, se usan las 4 de fábrica con sus imágenes
+  // locales; en cuanto exista, manda lo que se marque desde el sistema de gestión.
   const categoriasPrincipales = useMemo(() => {
-    return CATEGORIAS_PRINCIPALES.map(categoria => ({
+    const marcadas = categoriasBase.filter(categoria => categoria.es_principal === true);
+    const porDefecto = CATEGORIAS_PRINCIPALES;
+
+    const base = marcadas.length > 0
+      ? [...marcadas]
+          .sort((a, b) => (Number(a.orden) || 0) - (Number(b.orden) || 0))
+          .map((categoria) => {
+            const id = normalizarCategoria(categoria.id);
+            const deFabrica = porDefecto.find(c => c.id === id);
+            const imagenSubida = String(categoria.imagen_url || '').trim();
+            return {
+              id,
+              label: String(categoria.label || categoria.nombre || formatearCategoria(id)).trim(),
+              // La imagen sale del sistema de gestión; si no hay, la local.
+              imagen: imagenSubida || deFabrica?.imagen || '/imagenes/banner.webp',
+              descripcion: deFabrica?.descripcion || '',
+              count: 0
+            };
+          })
+      : porDefecto;
+
+    return base.map(categoria => ({
       ...categoria,
       count: conteoProductosPorCategoria[categoria.id] || 0
     }));
-  }, [conteoProductosPorCategoria]);
+  }, [categoriasBase, conteoProductosPorCategoria]);
 
   const categoriasAdicionales = useMemo(() => {
-    const idsPrincipales = new Set(CATEGORIAS_PRINCIPALES.map(categoria => categoria.id));
+    const idsPrincipales = new Set(categoriasPrincipales.map(categoria => categoria.id));
     const categoriasPorId = new Map<string, { id: string; label: string; imagen: string }>();
 
     categoriasBase.forEach(categoria => {
@@ -366,11 +403,21 @@ export default function DistribuidoraIndiaMendoza() {
   useEffect(() => {
     if (vista === 'inicio' && imagenesHeroFinales.length > 0) {
       const intervalo = setInterval(() => {
+        // Dejamos la imagen actual como capa saliente y montamos la siguiente
+        // encima, para que una se difumine mientras la otra entra.
+        setImagenFondoPrevia(prev => prev ?? imagenFondoIndexRef.current);
         setImagenFondoIndex((prev) => (prev + 1) % imagenesHeroFinales.length);
-      }, 5000); // 5000ms = 5 segundos
+      }, 7000); // 7 segundos entre imagenes
       return () => clearInterval(intervalo);
     }
   }, [vista, imagenesHeroFinales.length]);
+
+  // Cuando termina la transición retiramos la capa vieja del DOM
+  useEffect(() => {
+    if (imagenFondoPrevia === null) return;
+    const t = setTimeout(() => setImagenFondoPrevia(null), DURACION_TRANSICION_FONDO + 100);
+    return () => clearTimeout(t);
+  }, [imagenFondoPrevia]);
 
   // Si cambian los banners administrados, reiniciar el indice para no quedar fuera de rango
   useEffect(() => {
@@ -527,6 +574,37 @@ export default function DistribuidoraIndiaMendoza() {
           font-size: 0.95rem;
           max-width: calc(100vw - 40px);
         }
+        /* Transicion del fondo del hero: la entrante se va definiendo y la
+           saliente se difumina, en vez de un corte seco entre fotos.
+           Se usan animaciones (y no transiciones) porque cada capa es un
+           elemento nuevo: React lo monta de cero en cada cambio. */
+        @keyframes heroEntra {
+          from { opacity: 0; filter: blur(16px); transform: scale(1.07); }
+          to   { opacity: 1; filter: blur(0px);  transform: scale(1); }
+        }
+        @keyframes heroSale {
+          from { opacity: 1; filter: blur(0px);  transform: scale(1); }
+          to   { opacity: 0; filter: blur(16px); transform: scale(1.07); }
+        }
+        .hero-fondo {
+          will-change: opacity, filter, transform;
+          backface-visibility: hidden;
+        }
+        .hero-fondo-activo {
+          opacity: 1;
+          animation: heroEntra ${DURACION_TRANSICION_FONDO}ms ease-in-out both;
+        }
+        .hero-fondo-saliente {
+          opacity: 0;
+          animation: heroSale ${DURACION_TRANSICION_FONDO}ms ease-in-out both;
+        }
+        /* Si el visitante prefiere menos movimiento, fades simples sin difuminado */
+        @media (prefers-reduced-motion: reduce) {
+          .hero-fondo-activo, .hero-fondo-saliente {
+            animation-duration: 600ms;
+          }
+          .hero-fondo-saliente { display: none; }
+        }
         .portada-card-marca,
         .portada-card-categoria {
           position: relative;
@@ -642,14 +720,37 @@ export default function DistribuidoraIndiaMendoza() {
               }}>
                 
                 {/* Carrusel de Imágenes de Fondo.
-                    Solo se monta la imagen activa: cargar todas juntas saturaba
-                    el ancho de banda y hacia que se vieran pixeladas al aparecer. */}
+                    Solo se montan la imagen activa y la que se va: cargar todas
+                    juntas saturaba el ancho de banda. Al montar dos capas una
+                    sobre otra se logra el desvanecido con difuminado. */}
+                {imagenFondoPrevia !== null && imagenesHeroFinales[imagenFondoPrevia] && (
+                  <img
+                    key={`previa-${imagenFondoPrevia}-${imagenFondoIndex}`}
+                    src={imagenesHeroFinales[imagenFondoPrevia]}
+                    alt=""
+                    aria-hidden="true"
+                    decoding="async"
+                    className="hero-fondo hero-fondo-saliente"
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      objectPosition: 'center',
+                      zIndex: -3
+                    }}
+                  />
+                )}
+
                 <img
-                  key={imagenesHeroFinales[imagenFondoIndex]}
+                  key={`activa-${imagenFondoIndex}`}
                   src={imagenesHeroFinales[imagenFondoIndex]}
                   alt="Distribuidora India"
                   fetchPriority="high"
                   decoding="async"
+                  className="hero-fondo hero-fondo-activo"
                   style={{
                     position: 'absolute',
                     top: 0,

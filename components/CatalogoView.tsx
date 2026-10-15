@@ -51,6 +51,8 @@ interface CatalogoViewProps {
   setCantidadEnCarrito: (p: Producto, cantidad: number, variedad?: Variedad | null) => void;
 }
 
+// Fallback: se usa solo si la columna `es_principal` todavía no existe en
+// Supabase. Si existe, manda lo que se marque desde el sistema de gestión.
 const CATEGORIAS_PRINCIPALES = [
   { id: 'aromanza', label: 'Aromanza' },
   { id: 'sagrada_madre', label: 'Sagrada Madre' },
@@ -103,7 +105,7 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
   const [subsubcategoriaActiva, setSubsubcategoriaActiva] = useState<string>('todos');
   const [ordenFiltro, setOrdenFiltro] = useState<Orden>('carpeta');
 
-  const [categorias, setCategorias] = useState<{ id: string; label: string }[]>(CATEGORIAS_DEFAULT);
+  const [categorias, setCategorias] = useState<{ id: string; label: string; orden?: number | null; es_principal?: boolean | null }[]>(CATEGORIAS_DEFAULT);
   const [subcategoriasDB, setSubcategoriasDB] = useState<{ id: any; categoria: string; nombre: string }[]>([]);
   const [subsubcategoriasDB, setSubsubcategoriasDB] = useState<{ id: string | number; categoria: string; subcategoria: string; nombre: string }[]>([]);
   const [abiertas, setAbiertas] = useState<Record<string, boolean>>({});
@@ -193,15 +195,38 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
     return m;
   }, [productosFiltrados]);
 
-  const principales = categorias.filter((c: any) => IDS_PRINCIPALES.includes(String(c.id).toLowerCase())).sort((a: any, b: any) => IDS_PRINCIPALES.indexOf(String(a.id).toLowerCase()) - IDS_PRINCIPALES.indexOf(String(b.id).toLowerCase()));
-  const principalesFinal = CATEGORIAS_PRINCIPALES.map(p => principales.find((c: any) => String(c.id).toLowerCase() === p.id) || p);
+  // Principales reales = las marcadas como es_principal en Supabase.
+  // Sin esa columna, se usan las 4 de fábrica (CATEGORIAS_PRINCIPALES).
+  const marcadasPrincipal = useMemo(() => categorias.filter((c: any) => c.es_principal === true), [categorias]);
+  const idsPrincipales = useMemo(() => {
+    if (marcadasPrincipal.length === 0) return IDS_PRINCIPALES;
+    const enFabrica = marcadasPrincipal
+      .map((c: any) => String(c.id).toLowerCase())
+      .filter((id: string) => IDS_PRINCIPALES.includes(id));
+    const nuevas = marcadasPrincipal
+      .map((c: any) => String(c.id).toLowerCase())
+      .filter((id: string) => !IDS_PRINCIPALES.includes(id))
+      .sort(cmpTexto);
+    return [...enFabrica, ...nuevas];
+  }, [marcadasPrincipal]);
+
+  const principalesFinal = useMemo(() => {
+    if (marcadasPrincipal.length === 0) {
+      return CATEGORIAS_PRINCIPALES.map(p =>
+        categorias.find((c: any) => String(c.id).toLowerCase() === p.id) || p
+      );
+    }
+    return [...marcadasPrincipal]
+      .sort((a: any, b: any) => (Number(a.orden) || 0) - (Number(b.orden) || 0))
+      .map((c: any) => ({ id: String(c.id).toLowerCase(), label: String(c.label || capitalizar(String(c.id).replace(/_/g, ' '))) }));
+  }, [marcadasPrincipal, categorias]);
   
   const otras = useMemo(() => {
     const idsTabla = new Set(categorias.map(c => String(c.id).toLowerCase()));
-    const deTabla = categorias.filter((c: any) => !IDS_PRINCIPALES.includes(String(c.id).toLowerCase()));
-    const derivadas = Object.keys(conteosGlobales).filter(id => !idsTabla.has(id) && !IDS_PRINCIPALES.includes(id)).map(id => ({ id, label: capitalizar(id.replace(/_/g, ' ')) }));
+    const deTabla = categorias.filter((c: any) => !idsPrincipales.includes(String(c.id).toLowerCase()));
+    const derivadas = Object.keys(conteosGlobales).filter(id => !idsTabla.has(id) && !idsPrincipales.includes(id)).map(id => ({ id, label: capitalizar(id.replace(/_/g, ' ')) }));
     return [...deTabla, ...derivadas].filter(c => (conteosGlobales[String(c.id).toLowerCase()]?.total || 0) > 0).sort((a: any, b: any) => cmpTexto(a.label, b.label));
-  }, [categorias, conteosGlobales]);
+  }, [categorias, conteosGlobales, idsPrincipales]);
 
   const subsDe = (catId: string) => {
     const mapa = new Map<string, string>();
