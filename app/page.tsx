@@ -110,6 +110,8 @@ export default function DistribuidoraIndiaMendoza() {
   const [mostrarCarrito, setMostrarCarrito] = useState(false);
   const [notificacion, setNotificacion] = useState<string | null>(null);
   const [paginaActual, setPaginaActual] = useState(1);
+  // Producto que se abre desde el buscador del navbar
+  const [productoDesdeBuscador, setProductoDesdeBuscador] = useState<Producto | null>(null);
   const productosPorPagina = 8;
 
   // --- ESTADO DE LA PORTADA CONFIGURADA DESDE EL SISTEMA ---
@@ -673,6 +675,19 @@ export default function DistribuidoraIndiaMendoza() {
           cantidadTotal={cantidadTotal} 
           setMostrarCarrito={setMostrarCarrito} 
           azulModerno={colorPrincipal} 
+          productos={productosBase}
+          onElegirProducto={(p: Producto) => {
+            setProductoDesdeBuscador(p);
+            setBusquedaTermino('');
+            setCategoriaActiva('todos');
+            setVista('catalogo');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onVerTodos={(terminoBusqueda: string) => {
+            setBusquedaTermino(terminoBusqueda);
+            setVista('catalogo');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
         />
         
         <div style={{ paddingTop: '80px' }}>
@@ -996,6 +1011,8 @@ export default function DistribuidoraIndiaMendoza() {
               azulModerno={colorPrincipal} 
               carrito={carrito} 
               setCantidadEnCarrito={setCantidadEnCarrito} 
+              productoDesdeBuscador={productoDesdeBuscador}
+              onConsumidoBuscador={() => setProductoDesdeBuscador(null)}
             />
           )}
 

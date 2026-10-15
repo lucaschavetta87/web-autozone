@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useRef, useState } from 'react';
 import { FaShoppingCart } from 'react-icons/fa';
+import BuscarCatalogo from './BuscarCatalogo';
 import { Cinzel } from 'next/font/google';
 import { gsap } from 'gsap';
 import './PillNav.css';
@@ -13,9 +14,16 @@ interface NavbarProps {
   cantidadTotal: number;
   setMostrarCarrito: (mostrar: boolean) => void;
   azulModerno: string;
+  /** Datos para el buscador del navbar (solo escritorio). */
+  productos?: any[];
+  onElegirProducto?: (producto: any) => void;
+  onVerTodos?: (termino: string) => void;
 }
 
-export default function Navbar({ vista, setVista, cantidadTotal, setMostrarCarrito, azulModerno }: NavbarProps) {
+export default function Navbar({
+  vista, setVista, cantidadTotal, setMostrarCarrito, azulModerno,
+  productos = [], onElegirProducto, onVerTodos
+}: NavbarProps) {
   const items = [
     { label: 'Inicio', id: 'inicio' },
     { label: 'Tienda', id: 'catalogo' },
@@ -162,7 +170,7 @@ export default function Navbar({ vista, setVista, cantidadTotal, setMostrarCarri
 
   const cssVars = {
     ['--base']: '#fff',
-    ['--pill-bg']: 'rgba(50, 35, 80, 0.4)',
+    ['--pill-bg']: 'rgba(255,255,255,0.10)',
     ['--hover-text']: '#120F17',
     ['--pill-text']: '#fff'
   } as React.CSSProperties;
@@ -175,14 +183,14 @@ export default function Navbar({ vista, setVista, cantidadTotal, setMostrarCarri
           justify-content: space-between; 
           align-items: center; 
           padding: 0 5%; 
-          background-color: rgba(167, 139, 250, 0.85);
-          backdrop-filter: blur(20px); 
+          background-color: rgba(15, 18, 28, 0.92);
+          backdrop-filter: blur(16px); 
           position: fixed; 
           top: 0; 
           left: 0;
           width: 100%;
           z-index: 100; 
-          border-bottom: 1px solid rgba(255,255,255,0.08); 
+          border-bottom: 1px solid rgba(255,255,255,0.10); 
           height: 80px; 
           box-sizing: border-box;
         }
@@ -227,7 +235,7 @@ export default function Navbar({ vista, setVista, cantidadTotal, setMostrarCarri
           top: 80px;
           left: 0;
           width: 100%;
-          background: rgba(213, 189, 36, 0.95);
+          background: rgba(15, 18, 28, 0.97);
           backdrop-filter: blur(15px);
           padding: 20px;
           display: flex;
@@ -246,7 +254,8 @@ export default function Navbar({ vista, setVista, cantidadTotal, setMostrarCarri
           text-align: center;
         }
         .mobile-menu-link.is-active {
-          color: ${azulModerno};
+          color: #fbbf24;
+          font-weight: 800;
         }
         
         @media (max-width: 900px) {
@@ -259,7 +268,7 @@ export default function Navbar({ vista, setVista, cantidadTotal, setMostrarCarri
         }
         @media (max-width: 600px) {
           .public-nav { padding: 0 4%; }
-          .logo-nav-left span { letter-spacing: 0.3em; font-size: 0.55rem; }
+          .logo-nav-left span { letter-spacing: 0.2em; font-size: 0.68rem; }
           .logo-nav-left img { height: 38px; margin-right: 8px; }
           .nav-right-container { gap: 8px; }
           .btn-carrito-publico { padding: 8px 11px; }
@@ -287,14 +296,23 @@ export default function Navbar({ vista, setVista, cantidadTotal, setMostrarCarri
             style={{
               fontFamily: cinzel.style.fontFamily,
               fontWeight: 700,
-              fontSize: '0.65rem',
-              letterSpacing: '0.5em',
+              fontSize: '0.8rem',
+              letterSpacing: '0.3em',
               textTransform: 'uppercase',
             }}
           >
             DISTRIBUIDORA INDIA
           </span>
         </div>
+
+        {/* Buscador del catálogo: en el medio, solo en escritorio */}
+        {onElegirProducto && onVerTodos && (
+          <BuscarCatalogo
+            productos={productos}
+            onElegirProducto={onElegirProducto}
+            onVerTodos={onVerTodos}
+          />
+        )}
 
         <div className="desktop-pill-nav" ref={navItemsRef}>
           <div className="pill-nav" style={cssVars}>
@@ -328,7 +346,7 @@ export default function Navbar({ vista, setVista, cantidadTotal, setMostrarCarri
 
         <div className="nav-right-container">
           <button className="btn-carrito-publico" onClick={() => setMostrarCarrito(true)}>
-            <FaShoppingCart size={15} color={azulModerno} />
+            <FaShoppingCart size={15} color="#ffffff" />
             
             {cantidadTotal > 0 && (
               <div style={{ 

@@ -49,6 +49,9 @@ interface CatalogoViewProps {
   novedades?: Producto[];
   carrito: ItemCarrito[];
   setCantidadEnCarrito: (p: Producto, cantidad: number, variedad?: Variedad | null) => void;
+  /** Producto elegido en el buscador del navbar: se abre al montar el catálogo. */
+  productoDesdeBuscador?: Producto | null;
+  onConsumidoBuscador?: () => void;
 }
 
 // Fallback: se usa solo si la columna `es_principal` todavía no existe en
@@ -97,7 +100,7 @@ const PRODUCTOS_POR_PAGINA = 40;
 const capitalizar = (t: string) => t.replace(/\S+/g, (w) => w.charAt(0).toUpperCase() + w.slice(1));
 const cmpTexto = (a: any, b: any) => String(a || '').localeCompare(String(b || ''), 'es', { numeric: true, sensitivity: 'base' });
 
-export default function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino, setBusquedaTermino, categoriaActiva, setCategoriaActiva, paginaActual, setPaginaActual, totalPaginas, agregarAlCarrito, cantidadTotal, setMostrarCarrito, azulModerno, novedades, carrito, setCantidadEnCarrito }: CatalogoViewProps) {
+export default function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino, setBusquedaTermino, categoriaActiva, setCategoriaActiva, paginaActual, setPaginaActual, totalPaginas, agregarAlCarrito, cantidadTotal, setMostrarCarrito, azulModerno, novedades, carrito, setCantidadEnCarrito, productoDesdeBuscador, onConsumidoBuscador }: CatalogoViewProps) {
   
   const [productoSeleccionado, setProductoSeleccionado] = useState<Producto | null>(null);
   const [cantidadesVariedades, setCantidadesVariedades] = useState<Record<string, number>>({});
@@ -322,6 +325,14 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
       items
     }));
   }, [productosPaginadosLocal, ordenFiltro, categoriaActiva, subcategoriaActiva, subcategoriasDB, subsubcategoriasDB]);
+
+  // Si el producto llegó desde el buscador del navbar, se abre el detalle solo.
+  useEffect(() => {
+    if (!productoDesdeBuscador) return;
+    setProductoSeleccionado(productoDesdeBuscador);
+    setImagenDetalle(null);
+    onConsumidoBuscador?.();
+  }, [productoDesdeBuscador]);
 
   const abrirModalProducto = (p: Producto) => {
     scrollRef.current = window.scrollY;
