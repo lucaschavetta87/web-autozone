@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 // Entrada escalonada al hacer scroll (React Bits + GSAP). Solo se usa en el
 // catálogo: la portada no se anima.
 import AnimatedContentRaw from './AnimatedContent.jsx';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 // AnimatedContent viene en JS plano (código original de React Bits): TypeScript
 // infiere mal sus props opcionales, así que lo usamos sin tipar.
@@ -176,6 +177,14 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [productoSeleccionado]);
+
+  // Los productos llegan de Supabase después del primer render, así que la
+  // página crece cuando ya había triggers de scroll midiendo posiciones old.
+  // Con este refresco ScrollTrigger vuelve a calcular dónde cae cada bloque.
+  useEffect(() => {
+    const t = setTimeout(() => ScrollTrigger.refresh(), 250);
+    return () => clearTimeout(t);
+  }, [productosFiltrados.length, paginaActual, categoriaActiva, busquedaTermino]);
 
   const conteosGlobales = useMemo(() => {
     const m: Record<string, { total: number; subs: Record<string, number>; sin: number; hijos: Record<string, Record<string, number>> }> = {};
@@ -615,12 +624,12 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
       `}</style>
 
       <AnimatedContent
-        distance={70}
-        duration={0.7}
+        distance={120}
+        duration={0.9}
         ease="power3.out"
-        blur={6}
-        stagger={0.09}
-        threshold={0.15}
+        blur={12}
+        stagger={0.1}
+        threshold={0.2}
         once
       >
       <div className="grid-marcas">
@@ -782,41 +791,53 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
             </div>
           )}
 
+          {/* La clase "grid-productos" va en el wrapper del AnimatedContent y no
+              en un div por dentro: el stagger de GSAP anima a los HIJOS DIRECTOS,
+              y así cada tarjeta entra por turno en lugar de animarse toda la
+              grilla de golpe. */}
           {productosFinales.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '60px 20px', color: '#6b7280', fontSize: '1rem', border: '1px dashed #d1d5db', borderRadius: '20px' }}>No se encontraron artículos con estos filtros.</div>
           ) : grupos ? (
             grupos.map(g => (
               <AnimatedContent
                 key={g.key}
-                distance={60}
-                duration={0.75}
+                distance={110}
+                duration={0.85}
                 ease="power3.out"
-                blur={5}
+                blur={10}
                 threshold={0.12}
                 once
               >
                 <div className="grupo-productos">
                   <div className="cabecera-grupo"><h3>{g.titulo}</h3><span>{g.items.length} {g.items.length === 1 ? 'producto' : 'productos'}</span></div>
-                  <div className="grid-productos">
+                  <AnimatedContent
+                    className="grid-productos"
+                    distance={90}
+                    duration={0.7}
+                    ease="power3.out"
+                    blur={8}
+                    stagger={0.035}
+                    threshold={0.05}
+                    once
+                  >
                     {g.items.map((p) => <TarjetaProducto key={p.id} p={p} azulModerno={azulModerno} abrirModalProducto={abrirModalProducto} agregar={agregar} />)}
-                  </div>
+                  </AnimatedContent>
                 </div>
               </AnimatedContent>
             ))
           ) : (
             <AnimatedContent
-              distance={70}
-              duration={0.7}
+              className="grid-productos"
+              distance={110}
+              duration={0.85}
               ease="power3.out"
-              blur={5}
-              stagger={0.05}
+              blur={10}
+              stagger={0.035}
               staggerFrom="start"
-              threshold={0.08}
+              threshold={0.1}
               once
             >
-              <div className="grid-productos">
                 {productosPaginadosLocal.map((p) => <TarjetaProducto key={p.id} p={p} azulModerno={azulModerno} abrirModalProducto={abrirModalProducto} agregar={agregar} />)}
-              </div>
             </AnimatedContent>
           )}
 
