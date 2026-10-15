@@ -175,8 +175,16 @@ export default function CarruselCategorias({ categorias, onClickCategoria, color
           outline: none;
         }
         .catc-flecha:active { transform: translateY(-50%) scale(0.94); }
-        .catc-flecha--prev { left: 18px; }
-        .catc-flecha--next { right: 18px; }
+        /* En pantallas anchas las flechas quedan AFUERA del cuadro, para que no
+           tapen la foto ni el titulo. En angostas no hay margen: van adentro. */
+        .catc-flecha--prev { left: 12px; }
+        .catc-flecha--next { right: 12px; }
+        @media (min-width: 1200px) {
+          .catc-flecha--prev { left: -56px; }
+          .catc-flecha--next { right: -56px; }
+          .catc-flecha { width: 50px; height: 50px; opacity: 0.7; }
+          .catc-flecha:hover, .catc-flecha:focus-visible { opacity: 1; }
+        }
         @media (max-width: 700px) {
           .catc-flecha { width: 40px; height: 40px; }
           .catc-flecha--prev { left: 10px; }
