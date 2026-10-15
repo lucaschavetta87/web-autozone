@@ -291,6 +291,7 @@ export default function Navbar({
         }
         @media (max-width: 600px) {
           .public-nav { padding: 0 4%; }
+          .logo-nav-left span { letter-spacing: 0.02em; font-size: 0.88rem; }
           .logo-nav-left img { height: 38px; margin-right: 8px; }
           .nav-right-container { gap: 8px; }
           .btn-carrito-publico { padding: 8px 11px; }
@@ -327,7 +328,7 @@ export default function Navbar({
             letterSpacing: '0.04em',
             lineHeight: 1,
             color: '#f2f1f4',
-            textShadow: '0 1px 8px rgba(167, 139, 250, 0.35)',
+            textShadow: '0 1px 8px rgba(249, 248, 251, 0.35)',
             whiteSpace: 'nowrap'
           }}
         >

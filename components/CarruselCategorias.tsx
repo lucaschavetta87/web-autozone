@@ -202,7 +202,7 @@ export default function CarruselCategorias({ categorias, onClickCategoria, color
               ¿Qué estás buscando hoy?
             </h2>
             <p style={{ color: '#6b7280', fontSize: '0.95rem', margin: 0 }}>
-              Tocá una categoría para ver todo lo que tenemos dentro.
+              Mira todas nuestras categorias y descubri todo lo que tenemos disponible.
             </p>
           </div>
         </div>
