@@ -263,19 +263,40 @@ export default function Navbar({
           .desktop-pill-nav { display: none; }
           .mobile-menu-button { display: block; background: none; border: none; color: #fff; font-size: 1.5rem; cursor: pointer; }
         }
+
+        /* Celular y tablet: grilla de 3 columnas para que el título quede
+           exactamente al centro (1fr auto 1fr). El buscador y las píldoras
+           están ocultos acá, así que solo ocupa 3 celdas. */
+        @media (max-width: 900px) {
+          .public-nav {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            gap: 8px;
+            padding: 0 14px;
+          }
+          .logo-nav-left { justify-self: start; }
+          .nav-right-container { justify-self: end; }
+          .titulo-marca { font-size: 1.15rem !important; }
+        }
+        @media (max-width: 480px) {
+          .titulo-marca { font-size: 1rem !important; }
+        }
+        @media (max-width: 360px) {
+          .titulo-marca { font-size: 0.9rem !important; }
+        }
         @media (min-width: 901px) {
           .mobile-menu-button { display: none; }
           .mobile-menu-popover { display: none !important; }
         }
         @media (max-width: 600px) {
           .public-nav { padding: 0 4%; }
-          .logo-nav-left span { letter-spacing: 0.02em; font-size: 0.88rem; }
           .logo-nav-left img { height: 38px; margin-right: 8px; }
           .nav-right-container { gap: 8px; }
           .btn-carrito-publico { padding: 8px 11px; }
         }
         @media (max-width: 420px) {
-          .logo-nav-left span { display: none; }
+          
           .public-nav { padding: 0 12px; }
         }
       `}</style>
@@ -293,20 +314,25 @@ export default function Navbar({
               objectFit: 'contain'
             }} 
           />
-          <span
-            style={{
-              fontFamily: marcaFuente.style.fontFamily,
-              fontWeight: 700,
-              fontSize: '1.05rem',
-              letterSpacing: '0.04em',
-              lineHeight: 1,
-              color: '#A78BFA',
-              textShadow: '0 1px 8px rgba(167, 139, 250, 0.35)',
-            }}
-          >
-            Distribuidora India
-          </span>
         </div>
+
+        {/* Título de la marca: en escritorio va junto al logo; en celular queda
+            centrado en el medio de la pantalla. */}
+        <span
+          className="titulo-marca"
+          style={{
+            fontFamily: marcaFuente.style.fontFamily,
+            fontWeight: 800,
+            fontSize: '1.85rem',
+            letterSpacing: '0.04em',
+            lineHeight: 1,
+            color: '#f2f1f4',
+            textShadow: '0 1px 8px rgba(167, 139, 250, 0.35)',
+            whiteSpace: 'nowrap'
+          }}
+        >
+          Distribuidora India
+        </span>
 
         {/* Buscador del catálogo: en el medio, solo en escritorio */}
         {onElegirProducto && onVerTodos && (
