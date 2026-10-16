@@ -77,7 +77,7 @@ export default function PortadaCategorias({ categorias, onClickCategoria }: Port
         }
       `}</style>
 
-      <section style={{ padding: '0 5% 70px', maxWidth: '1200px', margin: '0 auto' }}>
+      <section style={{ padding: '0 clamp(16px, 1.6vw, 24px) 70px', margin: '0 auto' }}>
         <div style={{ textAlign: 'center', marginBottom: '38px' }}>
           <div style={{
             display: 'inline-flex', alignItems: 'center', gap: '8px',

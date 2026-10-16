@@ -1017,7 +1017,7 @@ export default function DistribuidoraIndiaMendoza() {
                   destacados) que van cambiando cada cierto tiempo; al pasar el
                   cursor se expande el panel y al hacer clic se abre el producto. */}
               {accordionItems.length > 0 && (
-                <section style={{ width: '100%', padding: '0 clamp(12px, 1.6vw, 22px) 80px' }}>
+                <section style={{ width: '100%', padding: '0 clamp(16px, 1.6vw, 24px) 80px' }}>
                   <div style={{ marginBottom: '22px' }}>
                     <span style={{ color: '#b45309', fontSize: '0.75rem', fontWeight: '900', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
                       Destacados y ofertas
@@ -1085,7 +1085,7 @@ export default function DistribuidoraIndiaMendoza() {
               )}
 
               {categoriasAdicionales.length > 0 && (
-                <section style={{ padding: '0 5% 85px', maxWidth: '1200px', margin: '0 auto' }}>
+                <section style={{ padding: '0 clamp(16px, 1.6vw, 24px) 85px', margin: '0 auto' }}>
                   <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '20px', flexWrap: 'wrap', marginBottom: '28px' }}>
                     <div>
                       <span style={{ color: '#b45309', fontSize: '0.75rem', fontWeight: '900', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
@@ -1134,7 +1134,7 @@ export default function DistribuidoraIndiaMendoza() {
                 </section>
               )}
 
-              <section style={{ padding: '70px 5%', maxWidth: '1200px', margin: '0 auto' }}>
+              <section style={{ padding: '70px clamp(16px, 1.6vw, 24px)', margin: '0 auto' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '25px' }}>
                   <div style={{ background: '#ffffff', padding: '35px 25px', borderRadius: '20px', border: '1px solid #f3f4f6', textAlign: 'center', boxShadow: '0 10px 30px -5px rgba(0,0,0,0.05)' }}>
                     <FaTruck size={36} color={colorPrincipal} style={{ marginBottom: '20px' }} />
@@ -1186,7 +1186,7 @@ export default function DistribuidoraIndiaMendoza() {
             <ContactoView azulModerno={colorPrincipal} />
           )}
 
-          <section style={{ padding: '40px 5%', maxWidth: '1200px', margin: '0 auto', marginBottom: '60px' }}>
+          <section style={{ padding: '40px clamp(16px, 1.6vw, 24px)', margin: '0 auto', marginBottom: '60px' }}>
             <div style={{ backgroundColor: '#f9fafb', borderRadius: '35px', padding: 'clamp(20px, 5vw, 40px)', border: '1px solid #e5e7eb', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '30px', alignItems: 'center' }}>
               <div>
                 <h2 style={{ fontSize: 'clamp(1.8rem, 4vw, 2.3rem)', fontWeight: '900', marginBottom: '20px', color: '#111827' }}>

@@ -531,7 +531,7 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
   const etiquetaCategoriaActiva = categorias.find(c => String(c.id).toLowerCase() === categoriaActiva.toLowerCase())?.label || nombreCategoriaActiva;
 
   return (
-    <section style={{ padding: '40px 4% 100px', maxWidth: '1300px', margin: '0 auto' }}>
+    <section style={{ padding: '40px clamp(16px, 1.6vw, 24px) 100px', margin: '0 auto' }}>
       
       <style>{`
         .grid-marcas { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 40px; }

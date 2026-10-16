@@ -192,7 +192,7 @@ export default function CarruselCategorias({ categorias, onClickCategoria, color
         }
       `}</style>
 
-      <section style={{ padding: '0 5% 85px', maxWidth: '1200px', margin: '0 auto' }}>
+      <section style={{ padding: '0 clamp(16px, 1.6vw, 24px) 85px', margin: '0 auto' }}>
         <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '20px', flexWrap: 'wrap', marginBottom: '26px' }}>
           <div>
             <span style={{ color: '#b45309', fontSize: '0.75rem', fontWeight: '900', letterSpacing: '0.12em', textTransform: 'uppercase' }}>

@@ -78,7 +78,7 @@ export default function Navbar({
         }
         .barra-india > * { pointer-events: auto; }
         /* Ancho con vw (no con %) para que no dependa del contenedor. */
-        .barra-india > .card-nav { width: min(1680px, calc(100vw - 28px)); }
+        .barra-india > .card-nav { width: calc(100vw - 28px); max-width: none; }
 
         /* El buscador va en la columna del medio, o sea CENTRADO en la barra. El
            logo+título queda a su izquierda, centrado en el espacio entre el

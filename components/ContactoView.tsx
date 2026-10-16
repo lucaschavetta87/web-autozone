@@ -8,7 +8,7 @@ interface ContactoProps {
 
 export default function ContactoView({ azulModerno }: ContactoProps) {
   return (
-    <div style={{ padding: '60px 5%', maxWidth: '1000px', margin: '0 auto', color: '#1f2937' }}>
+    <div style={{ padding: '60px clamp(16px, 1.6vw, 24px)', margin: '0 auto', color: '#1f2937' }}>
       <h1 style={{ fontSize: '2.5rem', fontWeight: 900, marginBottom: '20px', textAlign: 'center' }}>
         Contacto <span style={{ color: azulModerno }}>Comercial</span>
       </h1>
