@@ -74,6 +74,11 @@ interface ItemPortada {
 // Duracion del desvanecido + difuminado entre fotos del hero
 const DURACION_TRANSICION_FONDO = 2000;
 
+// Imagen fija que se muestra apenas carga la página (local, liviana y
+// precargada), SIN esperar a Supabase. A los pocos segundos arranca la
+// galería de fondo con difuminado sobre esta imagen.
+const IMAGEN_FIJA_HERO = '/imagenes/banner.webp';
+
 // Fallback: se usa solo si la columna `es_principal` todavía no existe en
 // Supabase. Mientras tanto, estas 4 siguen siendo las principales de fábrica.
 const CATEGORIAS_PRINCIPALES: CategoriaPortada[] = [
@@ -121,6 +126,9 @@ export default function DistribuidoraIndiaMendoza() {
   // Evita el parpadeo inicial: hasta que no se sepa qué banners hay, no se pinta
   // ninguno (si no, se ve la imagen local y salta a la de la base un segundo).
   const [portadaResuelta, setPortadaResuelta] = useState(false);
+  // La imagen fija del hero se ve un instante al cargar; a los pocos segundos
+  // se activa la galería de fondo (con difuminado) sobre esa imagen.
+  const [galeriaIniciada, setGaleriaIniciada] = useState(false);
 
   // --- ESTADO DEL SLIDER DE IMÁGENES DE FONDO ---
   const [imagenFondoIndex, setImagenFondoIndex] = useState(0);
@@ -191,22 +199,29 @@ export default function DistribuidoraIndiaMendoza() {
   // --- TRAER STOCK DE SUPABASE ---
   const cargarProductosNube = async () => {
     try {
-      const { data, error } = await supabase
-        .from('stock')
-        .select('*')
-        .order('nombre', { ascending: true });
+      // Las 3 consultas se disparan en paralelo: antes eran secuenciales y el
+      // hero esperaba la SUMA de las tres. Ahora solo espera la más lenta.
+      // No cambia la lógica posterior: mismos errores, mismos setters.
+      const [stockRes, categoriasRes, portadaRes] = await Promise.all([
+        supabase
+          .from('stock')
+          .select('*')
+          .order('nombre', { ascending: true }),
+        supabase
+          .from('categorias')
+          .select('*'),
+        // Portada administrada desde el sistema de gestion.
+        // Si la tabla todavia no existe o falla, la web sigue con los valores por defecto.
+        supabase
+          .from('portada_web')
+          .select('*')
+          .eq('activo', true)
+          .order('orden', { ascending: true })
+      ]);
 
-      const { data: categorias, error: categoriasError } = await supabase
-        .from('categorias')
-        .select('*');
-
-      // Portada administrada desde el sistema de gestion.
-      // Si la tabla todavia no existe o falla, la web sigue con los valores por defecto.
-      const { data: portada, error: portadaError } = await supabase
-        .from('portada_web')
-        .select('*')
-        .eq('activo', true)
-        .order('orden', { ascending: true });
+      const { data, error } = stockRes;
+      const { data: categorias, error: categoriasError } = categoriasRes;
+      const { data: portada, error: portadaError } = portadaRes;
 
       if (portadaError) {
         console.warn('Tabla portada_web no disponible, se usan valores por defecto:', portadaError.message);
@@ -423,9 +438,18 @@ export default function DistribuidoraIndiaMendoza() {
     });
   }, [bannersHero, imagenesFondo]);
 
-  // Efecto para cambiar la imagen de fondo cada 5 segundos
+  // La imagen fija (banner.webp) se ve apenas carga la página. A los 4s se
+  // activa la galería de fondo, que arranca sobre esa imagen con difuminado.
   useEffect(() => {
-    if (vista === 'inicio' && portadaResuelta && imagenesHeroFinales.length > 0) {
+    if (vista !== 'inicio') return;
+    const t = setTimeout(() => setGaleriaIniciada(true), 4000);
+    return () => clearTimeout(t);
+  }, [vista]);
+
+  // Efecto para pasar las imágenes de fondo cada 7 segundos. Solo corre cuando
+  // la galería ya arrancó y Supabase resolvió la portada.
+  useEffect(() => {
+    if (vista === 'inicio' && portadaResuelta && galeriaIniciada && imagenesHeroFinales.length > 0) {
       const intervalo = setInterval(() => {
         // Dejamos la imagen actual como capa saliente y montamos la siguiente
         // encima, para que una se difumine mientras la otra entra.
@@ -434,7 +458,7 @@ export default function DistribuidoraIndiaMendoza() {
       }, 7000); // 7 segundos entre imagenes
       return () => clearInterval(intervalo);
     }
-  }, [vista, imagenesHeroFinales.length, portadaResuelta]);
+  }, [vista, imagenesHeroFinales.length, portadaResuelta, galeriaIniciada]);
 
   // Cuando termina la transición retiramos la capa vieja del DOM
   useEffect(() => {
@@ -598,17 +622,17 @@ export default function DistribuidoraIndiaMendoza() {
           font-size: 0.95rem;
           max-width: calc(100vw - 40px);
         }
-        /* Transicion del fondo del hero: la entrante se va definiendo y la
-           saliente se difumina, en vez de un corte seco entre fotos.
-           Se usan animaciones (y no transiciones) porque cada capa es un
-           elemento nuevo: React lo monta de cero en cada cambio. */
+        /* Transicion del fondo del hero: la entrante entra en foco (desde
+           desenfocada) y la saliente se desenfoca mientras se va, en vez de un
+           corte seco entre fotos. Se usan animaciones (y no transiciones)
+           porque cada capa es un elemento nuevo: React lo monta de cero. */
         @keyframes heroEntra {
-          from { opacity: 0; transform: scale(1.06); }
-          to   { opacity: 1; transform: scale(1); }
+          from { opacity: 0; transform: scale(1.06); filter: blur(10px); }
+          to   { opacity: 1; transform: scale(1); filter: blur(0); }
         }
         @keyframes heroSale {
-          from { opacity: 1; transform: scale(1); }
-          to   { opacity: 0; transform: scale(1.02); }
+          from { opacity: 1; transform: scale(1); filter: blur(0); }
+          to   { opacity: 0; transform: scale(1.02); filter: blur(10px); }
         }
         .hero-fondo {
           will-change: opacity, filter, transform;
@@ -756,11 +780,11 @@ export default function DistribuidoraIndiaMendoza() {
                 justifyContent: 'center'
               }}>
                 
-                {/* Capa de fondo propio del hero (detrás de las fotos, z-index -4).
-                   Mientras Supabase responde o la foto no cargó, se ve este panel
-                   oscuro elegante en vez de gris. Va como capa negativa porque el
-                   <section> es position:relative con z-index:auto: un background
-                   en el section taparía las fotos (que tienen z-index -3/-2). */}
+                {/* Capa de fondo propio del hero (detrás de todo, z-index -5).
+                   Mientras no hay ninguna foto, se ve este panel oscuro elegante
+                   en vez de gris. Va como capa negativa porque el <section> es
+                   position:relative con z-index:auto: un background en el section
+                   taparía las fotos (que tienen z-index negativo). */}
                 <div aria-hidden="true" style={{
                   position: 'absolute',
                   top: 0,
@@ -769,14 +793,36 @@ export default function DistribuidoraIndiaMendoza() {
                   height: '100%',
                   backgroundColor: '#1c1917',
                   backgroundImage: 'linear-gradient(135deg, #1c1917 0%, #292524 55%, #1c1917 100%)',
-                  zIndex: -4
+                  zIndex: -5
                 }} />
+
+                {/* Imagen fija del hero: se muestra de inmediato al cargar, sin
+                    esperar a Supabase (es local, liviana y precargada). La galería
+                    de fondo entra encima con difuminado cuando arranca. */}
+                <img
+                  src={IMAGEN_FIJA_HERO}
+                  alt=""
+                  aria-hidden="true"
+                  fetchPriority="high"
+                  decoding="async"
+                  className="hero-fondo"
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    objectPosition: 'center',
+                    zIndex: -4
+                  }}
+                />
 
                 {/* Carrusel de Imágenes de Fondo.
                     Solo se montan la imagen activa y la que se va: cargar todas
                     juntas saturaba el ancho de banda. Al montar dos capas una
                     sobre otra se logra el desvanecido con difuminado. */}
-                {portadaResuelta && imagenesHeroFinales[imagenFondoPrevia ?? 0] && imagenFondoPrevia !== null && (
+                {portadaResuelta && galeriaIniciada && imagenesHeroFinales[imagenFondoPrevia ?? 0] && imagenFondoPrevia !== null && (
                   <img
                     key={`previa-${imagenFondoPrevia}-${imagenFondoIndex}`}
                     src={imagenesHeroFinales[imagenFondoPrevia]}
@@ -797,7 +843,7 @@ export default function DistribuidoraIndiaMendoza() {
                   />
                 )}
 
-                {portadaResuelta && imagenesHeroFinales[imagenFondoIndex] && (
+                {portadaResuelta && galeriaIniciada && imagenesHeroFinales[imagenFondoIndex] && (
                 <img
                   key={`activa-${imagenFondoIndex}`}
                   src={imagenesHeroFinales[imagenFondoIndex]}
