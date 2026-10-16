@@ -140,7 +140,40 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
   const navegarCatalogo = () => {
     setProductoSeleccionado(null);
     setImagenDetalle(null);
-    window.scrollTo({ top: 200, behavior: 'smooth' });
+  };
+
+  // Baja hasta los productos cuando cambia un filtro (categoría, subcategoría…).
+  // En móvil los productos quedan muy abajo (brand cards y filtros apilados), así
+  // que hay que llevar la vista hasta el grid: antes se saltaba a una posición
+  // fija (200) y la pantalla quedaba "pegada" arriba sin mostrar nada.
+  // Se espera un tick para medir DESPUÉS del re-render (el grid cambia de lugar)
+  // y se deja aire para la barra fija, cuyo alto se mide en runtime.
+  const irALosProductos = () => {
+    setTimeout(() => {
+      const grid = document.querySelector('.grid-productos') as HTMLElement | null;
+      const destino = grid || mainRef.current;
+      if (!destino) return;
+      // Posición de LAYOUT (no la visual): los wrappers de AnimatedContent tienen
+      // un transform inicial (translateY) que infla getBoundingClientRect() y
+      // habría corrido el destino. offsetTop lo ignora y da el lugar real.
+      let abs = 0;
+      for (let n: HTMLElement | null = destino; n; n = n.offsetParent as HTMLElement | null) abs += n.offsetTop;
+      const barra = document.querySelector('.barra-india') as HTMLElement | null;
+      const abajoBarra = barra ? barra.getBoundingClientRect().bottom : 84;
+      const y = Math.max(0, abs - (abajoBarra + 16));
+
+      // Al cambiar el filtro el DOM cambia y GSAP ScrollTrigger (de los
+      // AnimatedContent) refresca y recoloca el scroll, cortando el desplazamiento
+      // en curso. Se vuelve a apuntar al destino hasta llegar (o por un máximo),
+      // así el scroll no queda a medias en el camino.
+      const limite = Date.now() + 1600;
+      const afirmar = () => {
+        if (Date.now() > limite || Math.abs(window.scrollY - y) <= 4) return;
+        window.scrollTo({ top: y, behavior: 'smooth' });
+        requestAnimationFrame(afirmar);
+      };
+      requestAnimationFrame(afirmar);
+    }, 120);
   };
 
 
@@ -440,6 +473,7 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
     // si no, el usuario cree que esa categoría no tiene lo que buscaba.
     setBusquedaTermino('');
     if (catId !== 'todos') setAbiertas(prev => ({ ...prev, [catId]: true }));
+    irALosProductos();
   };
 
   // Vuelve el catálogo a su estado inicial (sin búsqueda ni filtros).
@@ -451,6 +485,7 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
     setBusquedaTermino('');
     setOrdenFiltro('carpeta');
     setPaginaActual(1);
+    irALosProductos();
   };
 
   const manejarSeleccionSubcategoria = (catId: string, subId: string) => {
@@ -458,6 +493,7 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
     setCategoriaActiva(catId);
     setSubcategoriaActiva(subId);
     setSubsubcategoriaActiva('todos');
+    irALosProductos();
   };
 
   const manejarSeleccionSubsubcategoria = (catId: string, subId: string, subsubId: string) => {
@@ -465,6 +501,7 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
     setCategoriaActiva(catId);
     setSubcategoriaActiva(subId);
     setSubsubcategoriaActiva(subsubId);
+    irALosProductos();
   };
 
   const baseFila = (activa: boolean): React.CSSProperties => ({ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 14px', borderRadius: '12px', cursor: 'pointer', backgroundColor: activa ? `${azulModerno}12` : 'transparent', color: activa ? azulModerno : '#4b5563', fontWeight: activa ? 800 : 600, fontSize: '0.9rem', userSelect: 'none', transition: 'all 0.2s', marginBottom: '2px' });
@@ -656,7 +693,7 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
               className="buscador-sidebar"
               placeholder={`🔍 BUSCAR PRODUCTO EN ... ${categoriaActiva === 'todos' ? 'todo' : etiquetaCategoriaActiva}...`}
               value={busquedaTermino}
-              onChange={(e) => { navegarCatalogo(); setBusquedaTermino(e.target.value); setPaginaActual(1); }}
+              onChange={(e) => { navegarCatalogo(); window.scrollTo({ top: 200, behavior: 'smooth' }); setBusquedaTermino(e.target.value); setPaginaActual(1); }}
               aria-label="Buscar productos"
             />
             {(busquedaTermino || categoriaActiva !== 'todos' || subcategoriaActiva !== 'todos' || subsubcategoriaActiva !== 'todos') && (
