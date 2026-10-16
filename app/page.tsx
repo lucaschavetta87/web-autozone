@@ -162,6 +162,26 @@ export default function DistribuidoraIndiaMendoza() {
     img.src = primera;
   }, [imagenesFondo]);
 
+  // RECARGA SIEMPRE ARRIBA DEL TODO. Sin esto el navegador restaura la posición
+  // del scroll anterior al recargar, y como además la SPA reinicia `vista` al
+  // inicio, la página queda a media altura con el contenido ya distinto.
+  //
+  // Ojo: no alcanza con hacerlo una sola vez al montar. GSAP ScrollTrigger, en su
+  // `_refreshAll`, vuelve a poner `history.scrollRestoration = 'auto'` y
+  // reaplica su memoria de scroll (~1s después), deshaciendo el reset. Por eso
+  // se reapunta varias veces durante los primeros segundos.
+  useEffect(() => {
+    const alTope = () => {
+      if ('scrollRestoration' in window.history) {
+        window.history.scrollRestoration = 'manual';
+      }
+      window.scrollTo(0, 0);
+    };
+    alTope();
+    const timers = [300, 1000, 1600, 2400].map((ms) => setTimeout(alTope, ms));
+    return () => timers.forEach(clearTimeout);
+  }, []);
+
   // RECUPERAR RESPALDO DEL CARRITO SI DEVUELVE MERCADO PAGO
   useEffect(() => {
     if (typeof window !== 'undefined') {

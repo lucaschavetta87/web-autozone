@@ -1,6 +1,6 @@
 "use client";
-import React from 'react';
-import { FaShoppingCart } from 'react-icons/fa';
+import React, { useState } from 'react';
+import { FaShoppingCart, FaSearch } from 'react-icons/fa';
 import BuscarCatalogo from './BuscarCatalogo';
 import CardNav from './CardNav.jsx';
 import { Dancing_Script } from 'next/font/google';
@@ -57,10 +57,37 @@ export default function Navbar({
     },
   ];
 
+  // Búsqueda en móvil: la lupa abre el cuadro del buscador (que en pantallas
+  // chicas está oculto). `senalApertura` avisa a BuscarCatalogo para que
+  // enfoque su input; `buscando` guarda el estado para ocultar lupa+logo.
+  const [senalApertura, setSenalApertura] = useState(0);
+  const [buscando, setBuscando] = useState(false);
+
+  const abrirBusquedaMovil = () => {
+    setSenalApertura((n) => n + 1);
+    setBuscando(true);
+  };
+
+  // El logo siempre vuelve a la portada Y arriba del todo. Si ya estábamos en
+  // inicio el scroll es suave; si veníamos de otra vista va instantáneo, porque
+  // GSAP/ScrollTrigger puede "cancelar" el scroll suave al repintar el DOM.
+  const irAlInicio = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const yaEnInicio = vista === 'inicio';
+    setVista('inicio');
+    if (yaEnInicio) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'auto' }));
+      setTimeout(() => window.scrollTo({ top: 0, behavior: 'auto' }), 250);
+    }
+  };
+
   // El menú se abre con el botón de la barra; el clic fuera o Escape lo cierra
   // (eso ya lo resuelve CardNav). Solo guardamos el estado para el buscador.
   return (
-    <div className="barra-india">
+    <div className="barra-india" data-buscando={buscando ? '' : undefined}>
       <style>{`
         /* Barra superior: la barra de CardNav ocupa todo el ancho de la pantalla y
            dentro va [menú] [logo + título + buscador] [carrito]. */
@@ -92,6 +119,71 @@ export default function Navbar({
         }
         @media (min-width: 901px) {
           .barra-india__buscador { display: block; }
+        }
+
+        /* Lupa de búsqueda: solo en móvil/tablet (hasta 900px), al lado del
+           botón de menú. En escritorio no existe: el cuadro ya está siempre
+           visible, así que la lupa nace oculta. */
+        .barra-india__lupa {
+          position: absolute;
+          top: 50%;
+          transform: translateY(-50%);
+          display: none;
+          align-items: center;
+          justify-content: center;
+          width: 40px;
+          height: 40px;
+          border: 0;
+          border-radius: 12px;
+          background: rgba(255, 255, 255, 0.08);
+          color: #fdfdff;
+          cursor: pointer;
+          z-index: 30;
+          transition: background 0.15s ease;
+        }
+        @media (max-width: 900px) {
+          .barra-india__lupa { display: inline-flex; }
+          .barra-india__lupa:hover { background: rgba(255, 255, 255, 0.16); }
+
+          /* El menú, en angosto, queda a la derecha (CardNav usa data-narrow):
+             la lupa se posa a su izquierda. En tablet (588–900px) el menú está
+             a la izquierda y la lupa, a su derecha. */
+          .card-nav[data-narrow] .barra-india__lupa { right: 56px; left: auto; }
+          .card-nav:not([data-narrow]) .barra-india__lupa { left: 56px; right: auto; }
+
+          /* En tablet (588–900px) la lupa queda a la derecha del menú, pero el
+             logo venía centrado en su columna y se le montaba encima. Se corre
+             a la derecha para dejarle aire a la lupa. */
+          .card-nav:not([data-narrow]) .card-nav__logo {
+            justify-self: start;
+            padding-left: 48px;
+          }
+
+          /* Con el buscador abierto en móvil: se ocultan lupa y logo+nombre, y
+             el cuadro reemplaza al logo ocupando el centro de la barra. Que
+             todo esto viva SOLO en el media query es clave: en escritorio el
+             estado "buscando" también cambia (al enfocar el input) y no debe
+             mover nada.
+             Se oculta el .card-nav__logo entero (el ancla de la grilla), no solo
+             la marca: si el ancla quedara como ítem de grilla en la columna 1,
+             el buscador de "grid-column: 1 / -1" caería a una SEGUNDA fila y
+             quedaba colgando por debajo de la barra. */
+          .barra-india[data-buscando] .barra-india__lupa { display: none; }
+          .barra-india[data-buscando] .card-nav__logo { display: none; }
+          .barra-india[data-buscando] .barra-india__buscador {
+            display: block;
+            grid-column: 1 / -1;
+            justify-self: stretch;
+            width: auto;
+            margin: 0 14px;
+          }
+          /* display:block pisa el "display:none" de abajo de 901px; margin
+             auto centra la píldora (que tiene max-width 360px) en el ancho
+             disponible. */
+          .barra-india[data-buscando] .buscador-nav {
+            display: block;
+            margin: 0 auto;
+          }
         }
 
         /* Botón del carrito: más chico que el slot cta por defecto de
@@ -142,7 +234,7 @@ export default function Navbar({
         logo={
           <span
             className="card-nav__marca"
-            onClick={(e) => { e.preventDefault(); setVista('inicio'); }}
+            onClick={irAlInicio}
             style={{ cursor: 'pointer' }}
           >
             <img src="/PUEBLOSDELMUNDO.jpeg" alt="Pueblos del Mundo" />
@@ -156,13 +248,25 @@ export default function Navbar({
         }
         centerExtra={
           onElegirProducto && onVerTodos && (
-            <div className="barra-india__buscador">
-              <BuscarCatalogo
-                productos={productos}
-                onElegirProducto={onElegirProducto}
-                onVerTodos={onVerTodos}
-              />
-            </div>
+            <>
+              <button
+                type="button"
+                className="barra-india__lupa"
+                aria-label="Buscar productos"
+                onClick={abrirBusquedaMovil}
+              >
+                <FaSearch size={16} />
+              </button>
+              <div className="barra-india__buscador">
+                <BuscarCatalogo
+                  productos={productos}
+                  onElegirProducto={onElegirProducto}
+                  onVerTodos={onVerTodos}
+                  senalApertura={senalApertura}
+                  onEstadoCambio={setBuscando}
+                />
+              </div>
+            </>
           )
         }
         onLinkClick={(link: any) => {

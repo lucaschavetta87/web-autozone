@@ -29,6 +29,17 @@ interface BuscarCatalogoProps {
   productos: ProductoBuscable[];
   onElegirProducto: (producto: ProductoBuscable) => void;
   onVerTodos: (termino: string) => void;
+  /**
+   * Señal de apertura remota (solo la lupa móvil del navbar). Cada vez que el
+   * número cambia, el buscador se abre y enfoca su input. En escritorio no se
+   * usa: ahí el cuadro ya está siempre visible.
+   */
+  senalApertura?: number;
+  /**
+   * Avisa al navbar cada vez que cambia el estado abierto/cerrado. En móvil lo
+   * usamos para volver a mostrar la lupa, el logo y el nombre cuando se cierra.
+   */
+  onEstadoCambio?: (abierto: boolean) => void;
 }
 
 const MAX_RESULTADOS = 8;
@@ -38,12 +49,18 @@ const normalizar = (texto: string) =>
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '');
 
-export default function BuscarCatalogo({ productos, onElegirProducto, onVerTodos }: BuscarCatalogoProps) {
+export default function BuscarCatalogo({
+  productos, onElegirProducto, onVerTodos, senalApertura, onEstadoCambio
+}: BuscarCatalogoProps) {
   const [abierto, setAbierto] = useState(false);
   const [termino, setTermino] = useState('');
   const [resaltado, setResaltado] = useState(0);
   const contenedorRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Ref del callback de estado: evita que el effect de abajo se repita en cada
+  // render si el padre pasa una función inline.
+  const onEstadoCambioRef = useRef(onEstadoCambio);
+  onEstadoCambioRef.current = onEstadoCambio;
 
   // Todos los productos que coinciden con lo escrito.
   const coincidencias = useMemo(() => {
@@ -67,6 +84,19 @@ export default function BuscarCatalogo({ productos, onElegirProducto, onVerTodos
 
   // Reinicia el resaltado cuando cambian los resultados.
   useEffect(() => { setResaltado(0); }, [termino]);
+
+  // Apertura remota desde la lupa móvil: cada vez que el navbar incrementa la
+  // señal, enfocamos el input y abrimos el panel. En escritorio no se usa.
+  useEffect(() => {
+    if (!senalApertura) return;
+    inputRef.current?.focus();
+    setAbierto(true);
+  }, [senalApertura]);
+
+  // Avisa al navbar cuando cambia abierto/cerrado (para la lupa móvil).
+  useEffect(() => {
+    onEstadoCambioRef.current?.(abierto);
+  }, [abierto]);
 
   // Cierra al hacer clic fuera del buscador.
   useEffect(() => {
