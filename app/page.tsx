@@ -14,6 +14,11 @@ import ContactoView from '../components/ContactoView';
 import PortadaCategorias from '../components/PortadaCategorias';
 import CarruselNovedades from '../components/CarruselNovedades';
 import CarruselCategorias from '../components/CarruselCategorias';
+import AccordionGalleryRaw from '../components/AccordionGallery.jsx';
+
+// AccordionGallery viene en JS plano (código de React Bits): TypeScript no conoce
+// sus tipos, así que se usa `as any` (mismo criterio que AnimatedContent/CardNav).
+const AccordionGallery = AccordionGalleryRaw as any;
 
 // 1. NUEVAS INTERFACES (Compatibles con CatalogoView)
 interface Variedad {
@@ -425,6 +430,44 @@ export default function DistribuidoraIndiaMendoza() {
     if (filasOfertas.length === 0) return [];
     return resolverProductosPortada(filasOfertas);
   }, [filasOfertas, resolverProductosPortada]);
+
+  // --- ACORDEÓN DE PRODUCTOS DESTACADOS / OFERTAS ---
+  // Pool de candidatos: primero las ofertas (con precio especial), luego los
+  // destacados/novedades, y se completa con productos del catálogo si faltan.
+  const poolAcordeaProductos = useMemo(() => {
+    const vistos = new Set<number>();
+    const pool: Producto[] = [];
+    const agregar = (p?: Producto) => {
+      if (p && p.img && !vistos.has(p.id)) { vistos.add(p.id); pool.push(p); }
+    };
+    ofertasFinales.forEach((x) => agregar(x.producto));
+    novedadesFinales.forEach((x) => agregar(x.producto));
+    if (pool.length < 6) {
+      [...productosBase].sort(() => Math.random() - 0.5).forEach((p) => agregar(p));
+    }
+    return pool;
+  }, [ofertasFinales, novedadesFinales, productosBase]);
+
+  // Selección visible en el acordeón: se baraja al azar y se vuelve a elegir
+  // cada cierto tiempo para que no siempre se muestren los mismos productos.
+  const ACORDEON_CANT = 6;
+  const [accordionItems, setAccordionItems] = useState<Producto[]>([]);
+  useEffect(() => {
+    if (poolAcordeaProductos.length === 0) return;
+    const elegir = () => {
+      const barajado = [...poolAcordeaProductos].sort(() => Math.random() - 0.5);
+      setAccordionItems(barajado.slice(0, Math.min(ACORDEON_CANT, barajado.length)));
+    };
+    elegir();
+    const t = setInterval(elegir, 13000);
+    return () => clearInterval(t);
+  }, [poolAcordeaProductos]);
+
+  const abrirProductoAcordeon = useCallback((nombre: string) => {
+    setBusquedaTermino(nombre);
+    setVista('catalogo');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   // Se usan los banners que carga el gestor desde la base y, si no hay, los que
   // ya venían en /imagenes. Antes solo se mostraba uno u otro grupo según
@@ -967,6 +1010,39 @@ export default function DistribuidoraIndiaMendoza() {
                 onClickCategoria={abrirCategoria}
                 colorPrincipal={colorPrincipal}
               />
+
+              {/* ACORDEÓN DE PRODUCTOS DESTACADOS / OFERTAS (React Bits) - a todo el
+                  ancho en escritorio. Va fuera del contenedor de 1200px para ocupar
+                  de lado a lado. Muestra pocos productos al azar (ofertas y
+                  destacados) que van cambiando cada cierto tiempo; al pasar el
+                  cursor se expande el panel y al hacer clic se abre el producto. */}
+              {accordionItems.length > 0 && (
+                <section style={{ width: '100%', padding: '0 clamp(12px, 1.6vw, 22px) 80px' }}>
+                  <div style={{ marginBottom: '22px' }}>
+                    <span style={{ color: '#b45309', fontSize: '0.75rem', fontWeight: '900', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
+                      Destacados y ofertas
+                    </span>
+                    <h2 style={{ fontSize: 'clamp(1.7rem, 3vw, 2.4rem)', color: '#111827', fontWeight: '900', margin: '8px 0 0' }}>
+                      Imperdibles de la semana
+                    </h2>
+                  </div>
+                  <AccordionGallery
+                    items={accordionItems.map((p) => ({ image: p.img, label: p.nombre, alt: p.nombre }))}
+                    defaultIndex={0}
+                    accentColor="#fbbf24"
+                    overlayColor="#0a0713"
+                    textColor="#ffffff"
+                    grayscale={true}
+                    trigger="hover"
+                    orientation="horizontal"
+                    height={440}
+                    gap={10}
+                    radius={18}
+                    expandRatio={0.42}
+                    onItemClick={(_index: number, item: any) => abrirProductoAcordeon(item.label)}
+                  />
+                </section>
+              )}
 
               {/* CATEGORÍAS PRINCIPALES - GRANDE 2x2 CON ICONOS */}
               <PortadaCategorias
