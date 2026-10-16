@@ -184,6 +184,9 @@ export default function CarruselCategorias({ categorias, onClickCategoria, color
           .catc-flecha--next { right: -56px; }
           .catc-flecha { width: 50px; height: 50px; opacity: 0.7; }
           .catc-flecha:hover, .catc-flecha:focus-visible { opacity: 1; }
+          /* Achica el carrusel para que las flechas (que quedan AFUERA, a -56px)
+             entren en pantalla y se alineen con el borde del contenido. */
+          .catc-viewport { margin: 0 56px; }
         }
         @media (max-width: 700px) {
           .catc-flecha { width: 40px; height: 40px; }
@@ -208,6 +211,7 @@ export default function CarruselCategorias({ categorias, onClickCategoria, color
         </div>
 
         <div
+          className="catc-viewport"
           style={{ position: 'relative' }}
           onMouseEnter={() => setPausado(true)}
           onMouseLeave={() => setPausado(false)}
