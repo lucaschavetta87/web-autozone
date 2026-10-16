@@ -401,11 +401,28 @@ export default function DistribuidoraIndiaMendoza() {
       .filter((categoria) => categoria.productos.length > 0);
   }, [categoriasPrincipales, categoriasAdicionales, productosBase]);
 
+  // Sube al tope de forma confiable al cambiar de vista. Un solo scrollTo suave
+  // no alcanza: al cambiar de vista se repinta el DOM y GSAP ScrollTrigger (de
+  // los AnimatedContent) refresca y recoloca el scroll, dejando la página a
+  // medias —en móvil se notaba más porque la portada es mucho más larga—. Se
+  // reapunta en cada frame hasta llegar (o hasta que venza el plazo). Mismo
+  // recurso que usa irALosProductos() del catálogo.
+  const irAlTope = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const limite = Date.now() + 1600;
+    const afirmar = () => {
+      if (Date.now() > limite || window.scrollY <= 4) return;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      requestAnimationFrame(afirmar);
+    };
+    requestAnimationFrame(afirmar);
+  };
+
   const abrirCategoria = (categoriaId: string) => {
     setCategoriaActiva(categoriaId);
     setBusquedaTermino('');
     setVista('catalogo');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    irAlTope();
   };
 
   useEffect(() => { setPaginaActual(1); }, [categoriaActiva, busquedaTermino]);
@@ -790,12 +807,12 @@ export default function DistribuidoraIndiaMendoza() {
             setBusquedaTermino('');
             setCategoriaActiva('todos');
             setVista('catalogo');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            irAlTope();
           }}
           onVerTodos={(terminoBusqueda: string) => {
             setBusquedaTermino(terminoBusqueda);
             setVista('catalogo');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            irAlTope();
           }}
         />
         
