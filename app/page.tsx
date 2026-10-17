@@ -7,7 +7,7 @@ import { FaCheckCircle, FaMapMarkerAlt, FaPhoneAlt, FaClock, FaTruck, FaShieldAl
 
 // Importación de componentes modulares adaptados
 import Navbar from '../components/Navbar';
-import CatalogoView from '../components/CatalogoView';
+import CatalogoView, { type DestinoCatalogo } from '../components/CatalogoView';
 import CartSidebar from '../components/CartSidebar';
 import NosotrosView from '../components/NosotrosVIew';
 import ContactoView from '../components/ContactoView';
@@ -120,8 +120,11 @@ export default function DistribuidoraIndiaMendoza() {
   const [mostrarCarrito, setMostrarCarrito] = useState(false);
   const [notificacion, setNotificacion] = useState<string | null>(null);
   const [paginaActual, setPaginaActual] = useState(1);
-  // Producto que se abre desde el buscador del navbar
-  const [productoDesdeBuscador, setProductoDesdeBuscador] = useState<Producto | null>(null);
+  // A dónde dejar la vista al entrar al catálogo desde el buscador, una categoría
+  // o un producto de la portada. Antes esto abría la ficha del producto; ahora
+  // se posiciona la pantalla sobre su tarjeta (nombre, precio y agregar al
+  // carrito), que es lo que pidió el usuario. Se consume una sola vez.
+  const [destinoCatalogo, setDestinoCatalogo] = useState<DestinoCatalogo | null>(null);
   const productosPorPagina = 8;
 
   // --- ESTADO DE LA PORTADA CONFIGURADA DESDE EL SISTEMA ---
@@ -401,28 +404,13 @@ export default function DistribuidoraIndiaMendoza() {
       .filter((categoria) => categoria.productos.length > 0);
   }, [categoriasPrincipales, categoriasAdicionales, productosBase]);
 
-  // Sube al tope de forma confiable al cambiar de vista. Un solo scrollTo suave
-  // no alcanza: al cambiar de vista se repinta el DOM y GSAP ScrollTrigger (de
-  // los AnimatedContent) refresca y recoloca el scroll, dejando la página a
-  // medias —en móvil se notaba más porque la portada es mucho más larga—. Se
-  // reapunta en cada frame hasta llegar (o hasta que venza el plazo). Mismo
-  // recurso que usa irALosProductos() del catálogo.
-  const irAlTope = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    const limite = Date.now() + 1600;
-    const afirmar = () => {
-      if (Date.now() > limite || window.scrollY <= 4) return;
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      requestAnimationFrame(afirmar);
-    };
-    requestAnimationFrame(afirmar);
-  };
-
   const abrirCategoria = (categoriaId: string) => {
     setCategoriaActiva(categoriaId);
     setBusquedaTermino('');
     setVista('catalogo');
-    irAlTope();
+    // Antes llevaba al top y dejaba la pantalla pegada arriba, sin productos a
+    // la vista. Ahora baja hasta el arranque de la grilla de esa categoría.
+    setDestinoCatalogo({ tipo: 'grid' });
   };
 
   useEffect(() => { setPaginaActual(1); }, [categoriaActiva, busquedaTermino]);
@@ -500,11 +488,23 @@ export default function DistribuidoraIndiaMendoza() {
     return () => clearInterval(t);
   }, [poolAcordeaProductos]);
 
+  // Un producto tocado en la portada (acordeón, novedades u ofertas): se entra
+  // al catálogo y se deja la pantalla sobre su tarjeta, no en el top.
+  const abrirProductoDesdePortada = useCallback((p: Producto) => {
+    setBusquedaTermino('');
+    setCategoriaActiva('todos');
+    setVista('catalogo');
+    setDestinoCatalogo({ tipo: 'producto', id: Number(p.id) });
+  }, []);
+
   const abrirProductoAcordeon = useCallback((nombre: string) => {
     setBusquedaTermino(nombre);
     setVista('catalogo');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+    const primero = productosBase.find(p => p.nombre === nombre);
+    setDestinoCatalogo(primero
+      ? { tipo: 'producto', id: Number(primero.id) }
+      : { tipo: 'grid' });
+  }, [productosBase]);
 
   // Se usan los banners que carga el gestor desde la base y, si no hay, los que
   // ya venían en /imagenes. Antes solo se mostraba uno u otro grupo según
@@ -803,16 +803,29 @@ export default function DistribuidoraIndiaMendoza() {
           azulModerno={colorPrincipal} 
           productos={productosBase}
           onElegirProducto={(p: Producto) => {
-            setProductoDesdeBuscador(p);
-            setBusquedaTermino('');
+            // El término del navbar es estado local de BuscarCatalogo y nunca
+            // llega a `busquedaTermino` (ese es el filtro del catálogo). Se
+            // limpian categoría y término para garantizar que el producto esté
+            // entre los filtrados, y se deja la pantalla parada sobre su
+            // tarjeta. Antes, además de limpiar, abría la ficha del producto.
             setCategoriaActiva('todos');
+            setBusquedaTermino('');
             setVista('catalogo');
-            irAlTope();
+            setDestinoCatalogo({ tipo: 'producto', id: Number(p.id) });
           }}
           onVerTodos={(terminoBusqueda: string) => {
             setBusquedaTermino(terminoBusqueda);
             setVista('catalogo');
-            irAlTope();
+            // Si el término coincide con algo se baja hasta ese producto; si no,
+            // hasta el arranque de la grilla con los resultados. Se busca sobre
+            // productosBase (no sobre productosFiltrados, que depende del
+            // término viejo); si el producto no sobrevive a los filtros del
+            // catálogo, CatalogoView cae al grid por su cuenta.
+            const primero = productosBase.find(p =>
+              p.nombre.toLowerCase().includes(terminoBusqueda.toLowerCase().trim()));
+            setDestinoCatalogo(primero
+              ? { tipo: 'producto', id: Number(primero.id) }
+              : { tipo: 'grid' });
           }}
         />
         
@@ -1094,9 +1107,7 @@ export default function DistribuidoraIndiaMendoza() {
                   onAgregar={agregarAlCarrito}
                   onVerProducto={(p) => {
                     if (p === null) { abrirCategoria('todos'); return; }
-                    setBusquedaTermino(p.nombre);
-                    setVista('catalogo');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    abrirProductoDesdePortada(p);
                   }}
                   colorPrincipal={colorPrincipal}
                 />
@@ -1109,9 +1120,7 @@ export default function DistribuidoraIndiaMendoza() {
                   onAgregar={agregarAlCarrito}
                   onVerProducto={(p) => {
                     if (p === null) { abrirCategoria('todos'); return; }
-                    setBusquedaTermino(p.nombre);
-                    setVista('catalogo');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    abrirProductoDesdePortada(p);
                   }}
                   colorPrincipal="#ef4444"
                   titulo="Ofertas"
@@ -1210,8 +1219,8 @@ export default function DistribuidoraIndiaMendoza() {
               azulModerno={colorPrincipal} 
               carrito={carrito} 
               setCantidadEnCarrito={setCantidadEnCarrito} 
-              productoDesdeBuscador={productoDesdeBuscador}
-              onConsumidoBuscador={() => setProductoDesdeBuscador(null)}
+              destinoCatalogo={destinoCatalogo}
+              onConsumidoDestino={() => setDestinoCatalogo(null)}
             />
           )}
 

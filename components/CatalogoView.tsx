@@ -57,10 +57,21 @@ interface CatalogoViewProps {
   novedades?: Producto[];
   carrito: ItemCarrito[];
   setCantidadEnCarrito: (p: Producto, cantidad: number, variedad?: Variedad | null) => void;
-  /** Producto elegido en el buscador del navbar: se abre al montar el catálogo. */
-  productoDesdeBuscador?: Producto | null;
-  onConsumidoBuscador?: () => void;
+  /**
+   * Intención de posicionamiento al entrar al catálogo. Antes el buscador
+   * abría la ficha del producto (productoDesdeBuscador); ahora se quiere dejar
+   * la pantalla parada sobre la TARJETA, que es donde se ven nombre, precio y
+   * "Agregar al carrito", manteniendo el resto de la grilla a la vista.
+   * `grid` = bajar hasta el arranque de los productos (tocar una categoría).
+   */
+  destinoCatalogo?: DestinoCatalogo | null;
+  onConsumidoDestino?: () => void;
 }
+
+/** A dónde hay que dejar la vista al entrar al catálogo. */
+export type DestinoCatalogo =
+  | { tipo: 'producto'; id: number }
+  | { tipo: 'grid' };
 
 // Fallback: se usa solo si la columna `es_principal` todavía no existe en
 // Supabase. Si existe, manda lo que se marque desde el sistema de gestión.
@@ -108,7 +119,7 @@ const PRODUCTOS_POR_PAGINA = 40;
 const capitalizar = (t: string) => t.replace(/\S+/g, (w) => w.charAt(0).toUpperCase() + w.slice(1));
 const cmpTexto = (a: any, b: any) => String(a || '').localeCompare(String(b || ''), 'es', { numeric: true, sensitivity: 'base' });
 
-export default function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino, setBusquedaTermino, categoriaActiva, setCategoriaActiva, paginaActual, setPaginaActual, totalPaginas, agregarAlCarrito, cantidadTotal, setMostrarCarrito, azulModerno, novedades, carrito, setCantidadEnCarrito, productoDesdeBuscador, onConsumidoBuscador }: CatalogoViewProps) {
+export default function CatalogoView({ productosFiltrados, productosPaginados, busquedaTermino, setBusquedaTermino, categoriaActiva, setCategoriaActiva, paginaActual, setPaginaActual, totalPaginas, agregarAlCarrito, cantidadTotal, setMostrarCarrito, azulModerno, novedades, carrito, setCantidadEnCarrito, destinoCatalogo, onConsumidoDestino }: CatalogoViewProps) {
   
   const [productoSeleccionado, setProductoSeleccionado] = useState<Producto | null>(null);
   const [cantidadesVariedades, setCantidadesVariedades] = useState<Record<string, number>>({});
@@ -142,37 +153,46 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
     setImagenDetalle(null);
   };
 
-  // Baja hasta los productos cuando cambia un filtro (categoría, subcategoría…).
-  // En móvil los productos quedan muy abajo (brand cards y filtros apilados), así
-  // que hay que llevar la vista hasta el grid: antes se saltaba a una posición
-  // fija (200) y la pantalla quedaba "pegada" arriba sin mostrar nada.
-  // Se espera un tick para medir DESPUÉS del re-render (el grid cambia de lugar)
-  // y se deja aire para la barra fija, cuyo alto se mide en runtime.
-  const irALosProductos = () => {
-    setTimeout(() => {
-      const grid = document.querySelector('.grid-productos') as HTMLElement | null;
-      const destino = grid || mainRef.current;
-      if (!destino) return;
-      // Posición de LAYOUT (no la visual): los wrappers de AnimatedContent tienen
-      // un transform inicial (translateY) que infla getBoundingClientRect() y
-      // habría corrido el destino. offsetTop lo ignora y da el lugar real.
+  // Deja la vista parada sobre un elemento, por debajo de la barra fija.
+  // Se re-apunta en cada frame hasta llegar (o por un máximo): al cambiar la
+  // vista el DOM se repinta y GSAP ScrollTrigger (de los AnimatedContent)
+  // refresca y recoloca el scroll, cortando el desplazamiento en curso y
+  // dejando la página a medias.
+  const scrollAElemento = (destino: HTMLElement) => {
+    const limite = Date.now() + 2200;
+    const afirmar = () => {
+      // Se vuelve a MEDIR en cada frame en vez de calcular la posición una sola
+      // vez: el layout sigue moviéndose después (imágenes lazy que cargan,
+      // grupos por carpeta que se rearman al aplicar el filtro) y un destino
+      // calculado al principio queda viejo, dejando el producto tapado por la
+      // barra o por encima de ella.
+      // Posición de LAYOUT (no la visual): los wrappers de AnimatedContent
+      // traen un transform inicial (translateY) que infla
+      // getBoundingClientRect() y correría el destino. offsetTop lo ignora.
       let abs = 0;
       for (let n: HTMLElement | null = destino; n; n = n.offsetParent as HTMLElement | null) abs += n.offsetTop;
       const barra = document.querySelector('.barra-india') as HTMLElement | null;
       const abajoBarra = barra ? barra.getBoundingClientRect().bottom : 84;
       const y = Math.max(0, abs - (abajoBarra + 16));
 
-      // Al cambiar el filtro el DOM cambia y GSAP ScrollTrigger (de los
-      // AnimatedContent) refresca y recoloca el scroll, cortando el desplazamiento
-      // en curso. Se vuelve a apuntar al destino hasta llegar (o por un máximo),
-      // así el scroll no queda a medias en el camino.
-      const limite = Date.now() + 1600;
-      const afirmar = () => {
-        if (Date.now() > limite || Math.abs(window.scrollY - y) <= 4) return;
-        window.scrollTo({ top: y, behavior: 'smooth' });
-        requestAnimationFrame(afirmar);
-      };
+      if (Date.now() > limite || Math.abs(window.scrollY - y) <= 4) return;
+      window.scrollTo({ top: y, behavior: 'smooth' });
       requestAnimationFrame(afirmar);
+    };
+    requestAnimationFrame(afirmar);
+  };
+
+  // Baja hasta los productos cuando cambia un filtro (categoría, subcategoría…).
+  // En móvil los productos quedan muy abajo (brand cards y filtros apilados), así
+  // que hay que llevar la vista hasta el grid: antes se saltaba a una posición
+  // fija (200) y la pantalla quedaba "pegada" arriba sin mostrar nada.
+  // Se espera un tick para medir DESPUÉS del re-render (el grid cambia de lugar).
+  const irALosProductos = () => {
+    setTimeout(() => {
+      const grid = document.querySelector('.grid-productos') as HTMLElement | null;
+      const destino = grid || mainRef.current;
+      if (!destino) return;
+      scrollAElemento(destino);
     }, 120);
   };
 
@@ -398,13 +418,48 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
     }));
   }, [productosPaginadosLocal, ordenFiltro, categoriaActiva, subcategoriaActiva, subcategoriasDB, subsubcategoriasDB]);
 
-  // Si el producto llegó desde el buscador del navbar, se abre el detalle solo.
+  // Deja la pantalla parada sobre la TARJETA de un producto concreto: la que
+  // muestra nombre, precio y "Agregar al carrito". Es lo que se usa al entrar al
+  // catálogo desde el buscador o desde un producto de la portada.
+  const irAProducto = (productoId: number) => {
+    const idx = productosFinales.findIndex(p => Number(p.id) === Number(productoId));
+    // Si el producto no está entre los filtrados (el término de búsqueda puede
+    // no alcanzarlo) no hay nada que apuntar: se baja al grid, que siempre está.
+    if (idx < 0) { irALosProductos(); return; }
+
+    // Si cae en una página posterior, se cambia primero y se mide después.
+    const pagina = Math.floor(idx / PRODUCTOS_POR_PAGINA) + 1;
+    if (pagina !== paginaActual) setPaginaActual(pagina);
+
+    // La tarjeta puede tardar en existir: recién se montó la vista, capaz de
+    // cambiar de página, y los AnimatedContent renderizan con rAF. Se reintenta
+    // en cada frame hasta que aparezca.
+    const limite = Date.now() + 1500;
+    const buscar = () => {
+      const card = document.querySelector(`[data-producto-id="${productoId}"]`) as HTMLElement | null;
+      if (!card) {
+        if (Date.now() > limite) { irALosProductos(); return; }
+        requestAnimationFrame(buscar);
+        return;
+      }
+      scrollAElemento(card);
+    };
+    requestAnimationFrame(buscar);
+  };
+
+  // Al entrar al catálogo desde afuera (buscador, categoría o producto de la
+  // portada) se posiciona la vista: sobre la tarjeta del producto pedido, o
+  // en el arranque de la grilla. La intención se consume y se anula para que no
+  // se repita en cada render.
   useEffect(() => {
-    if (!productoDesdeBuscador) return;
-    setProductoSeleccionado(productoDesdeBuscador);
-    setImagenDetalle(null);
-    onConsumidoBuscador?.();
-  }, [productoDesdeBuscador]);
+    if (!destinoCatalogo) return;
+    if (destinoCatalogo.tipo === 'producto') {
+      irAProducto(destinoCatalogo.id);
+    } else {
+      irALosProductos();
+    }
+    onConsumidoDestino?.();
+  }, [destinoCatalogo]);
 
   const abrirModalProducto = (p: Producto) => {
     scrollRef.current = window.scrollY;
@@ -945,7 +1000,9 @@ function TarjetaProducto({ p, azulModerno, abrirModalProducto, agregar }: any) {
   const agotado = !!p.sin_stock;
 
   return (
-    <div className="card-producto">
+    // data-producto-id: lo usa irAProducto() para dejar la vista parada sobre
+    // esta tarjeta cuando se entra al catálogo desde el buscador o la portada.
+    <div className="card-producto" data-producto-id={p.id}>
       <div className="img-contenedor-mobile" onClick={() => abrirModalProducto(p)} style={{ position: 'relative', opacity: agotado ? 0.6 : 1 }}>
         {agotado && <span style={{ position: 'absolute', top: '10px', left: '10px', backgroundColor: '#374151', color: '#fff', padding: '4px 8px', borderRadius: '6px', fontSize: '0.7rem', fontWeight: 900, zIndex: 10 }}>AGOTADO</span>}
         <img src={p.img} alt={p.nombre} className="img-catalogo" loading="lazy" />
