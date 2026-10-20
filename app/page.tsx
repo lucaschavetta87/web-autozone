@@ -54,6 +54,7 @@ interface CategoriaBD {
   imagen_url?: string | null;
   orden?: number | null;
   es_principal?: boolean | null;
+  visible_web?: boolean | null;
 }
 
 interface CategoriaPortada {
@@ -114,6 +115,8 @@ export default function DistribuidoraIndiaMendoza() {
   // --- ESTADOS DE PRODUCTOS Y CARRITO ---
   const [productosBase, setProductosBase] = useState<Producto[]>([]);
   const [categoriasBase, setCategoriasBase] = useState<CategoriaBD[]>([]);
+  // Ids de categorías apagadas con el ojito del sistema de gestión.
+  const [categoriasOcultas, setCategoriasOcultas] = useState<Set<string>>(new Set());
   const [categoriaActiva, setCategoriaActiva] = useState<string>('todos');
   const [busquedaTermino, setBusquedaTermino] = useState('');
   const [carrito, setCarrito] = useState<ItemCarrito[]>([]);
@@ -227,10 +230,10 @@ export default function DistribuidoraIndiaMendoza() {
   // --- TRAER STOCK DE SUPABASE ---
   const cargarProductosNube = async () => {
     try {
-      // Las 3 consultas se disparan en paralelo: antes eran secuenciales y el
+      // Las 5 consultas se disparan en paralelo: antes eran secuenciales y el
       // hero esperaba la SUMA de las tres. Ahora solo espera la más lenta.
       // No cambia la lógica posterior: mismos errores, mismos setters.
-      const [stockRes, categoriasRes, portadaRes] = await Promise.all([
+      const [stockRes, categoriasRes, portadaRes, subsRes, subsubsRes] = await Promise.all([
         supabase
           .from('stock')
           .select('*')
@@ -244,12 +247,45 @@ export default function DistribuidoraIndiaMendoza() {
           .from('portada_web')
           .select('*')
           .eq('activo', true)
-          .order('orden', { ascending: true })
+          .order('orden', { ascending: true }),
+        // Ojito del sistema de gestion: lo que este apagado no se muestra aca.
+        supabase.from('subcategorias').select('*'),
+        supabase.from('subsubcategorias').select('*')
       ]);
 
       const { data, error } = stockRes;
       const { data: categorias, error: categoriasError } = categoriasRes;
       const { data: portada, error: portadaError } = portadaRes;
+      const { data: subs } = subsRes;
+      const { data: subsubs } = subsubsRes;
+
+      // Ocultos en la web: una carpeta apagada saca TODOS sus productos, no
+      // solo la carpeta. Si la columna visible_web todavia no existe en la
+      // base, no hay nada oculto y se sigue mostrando todo como siempre.
+      const catsOcultas = new Set(
+        (categorias || []).filter((c: any) => c?.visible_web === false).map((c: any) => normalizarCategoria(c.id))
+      );
+      const clavesDeSub = (s: any) =>
+        `${normalizarCategoria(s.categoria)}|${String(s.nombre ?? '').trim().toLowerCase()}`;
+      const subsOcultas = new Set((subs || []).filter((s: any) => s?.visible_web === false).map(clavesDeSub));
+      const subsubsOcultas = new Set(
+        (subsubs || [])
+          .filter((s: any) => s?.visible_web === false)
+          .map((s: any) =>
+            `${normalizarCategoria(s.categoria)}|${String(s.subcategoria ?? '').trim().toLowerCase()}|${String(s.nombre ?? '').trim().toLowerCase()}`
+          )
+      );
+
+      const ocultaEnWeb = (fila: any): boolean => {
+        if (fila?.visible_web === false) return true;
+        const cat = normalizarCategoria(fila?.categoria) || 'general';
+        if (catsOcultas.has(cat)) return true;
+        const sub = String(fila?.subcategoria ?? '').trim().toLowerCase();
+        if (sub && subsOcultas.has(`${cat}|${sub}`)) return true;
+        const subsub = String(fila?.subsubcategoria ?? '').trim().toLowerCase();
+        if (subsub && subsubsOcultas.has(`${cat}|${sub}|${subsub}`)) return true;
+        return false;
+      };
 
       if (portadaError) {
         console.warn('Tabla portada_web no disponible, se usan valores por defecto:', portadaError.message);
@@ -273,6 +309,10 @@ export default function DistribuidoraIndiaMendoza() {
         console.error('Error cargando categorías:', categoriasError);
       } else if (categorias) {
         setCategoriasBase(categorias as CategoriaBD[]);
+        // Ids apagados con el ojito: no se muestran en ningún lado de la web.
+        setCategoriasOcultas(new Set(
+          categorias.filter((c: any) => c?.visible_web === false).map((c: any) => normalizarCategoria(c.id))
+        ));
       }
         
       if (error) {
@@ -281,7 +321,9 @@ export default function DistribuidoraIndiaMendoza() {
       }
       
       if (data) {
-        const mapeados = data.map((item: any) => ({
+        const mapeados = data
+          .filter((item: any) => !ocultaEnWeb(item))
+          .map((item: any) => ({
           id: Number(item.id),
           nombre: item.nombre,
           precio: Number(item.precio_mayorista || 0),
@@ -324,11 +366,14 @@ export default function DistribuidoraIndiaMendoza() {
   // Si esa columna todavía no existe, se usan las 4 de fábrica con sus imágenes
   // locales; en cuanto exista, manda lo que se marque desde el sistema de gestión.
   const categoriasPrincipales = useMemo(() => {
-    const marcadas = categoriasBase.filter(categoria => categoria.es_principal === true);
+    const marcadasTodas = categoriasBase.filter(categoria => categoria.es_principal === true);
+    const marcadas = marcadasTodas.filter(categoria => !categoriasOcultas.has(normalizarCategoria(categoria.id)));
     const porDefecto = CATEGORIAS_PRINCIPALES;
 
-    const base = marcadas.length > 0
-      ? [...marcadas]
+    // Si hay marcas en la base manda lo que se ve; si todas quedaron ocultas,
+    // la portada no muestra ninguna (no vuelve a aparecer la de fábrica).
+    const base = marcadasTodas.length > 0
+      ? marcadas
           .sort((a, b) => (Number(a.orden) || 0) - (Number(b.orden) || 0))
           .map((categoria) => {
             const id = normalizarCategoria(categoria.id);
@@ -349,13 +394,14 @@ export default function DistribuidoraIndiaMendoza() {
       ...categoria,
       count: conteoProductosPorCategoria[categoria.id] || 0
     }));
-  }, [categoriasBase, conteoProductosPorCategoria]);
+  }, [categoriasBase, categoriasOcultas, conteoProductosPorCategoria]);
 
   const categoriasAdicionales = useMemo(() => {
     const idsPrincipales = new Set(categoriasPrincipales.map(categoria => categoria.id));
     const categoriasPorId = new Map<string, { id: string; label: string; imagen: string }>();
 
     categoriasBase.forEach(categoria => {
+      if (categoriasOcultas.has(normalizarCategoria(categoria.id))) return;
       const id = normalizarCategoria(categoria.id);
       if (!id || idsPrincipales.has(id)) return;
       const label = String(categoria.label || categoria.nombre || formatearCategoria(id)).trim();
@@ -383,7 +429,7 @@ export default function DistribuidoraIndiaMendoza() {
         count: conteoProductosPorCategoria[categoria.id] || 0
       }))
       .sort((a, b) => a.label.localeCompare(b.label, 'es', { sensitivity: 'base' }));
-  }, [categoriasBase, conteoProductosPorCategoria, productosBase]);
+  }, [categoriasBase, categoriasOcultas, conteoProductosPorCategoria, productosBase]);
 
   // Categorías para el carrusel grande: cada una con fotos de productos
   // reales que tiene adentro, para que se vea "de qué trata" la categoría.

@@ -116,6 +116,11 @@ const CATEGORIAS_DEFAULT = [
 const SIN_SUB = '__sin__';
 const PRODUCTOS_POR_PAGINA = 40;
 
+// Clave única de una carpeta del árbol: categoría | subcategoría | sub-sub.
+// Sirve para saber cuáles están apagadas con el ojito de la gestión.
+const claveCarpeta = (...partes: (string | null | undefined)[]) =>
+  partes.filter(p => p !== null && p !== undefined && String(p) !== '').join('|').toLowerCase();
+
 const capitalizar = (t: string) => t.replace(/\S+/g, (w) => w.charAt(0).toUpperCase() + w.slice(1));
 const cmpTexto = (a: any, b: any) => String(a || '').localeCompare(String(b || ''), 'es', { numeric: true, sensitivity: 'base' });
 
@@ -130,6 +135,9 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
   const [categorias, setCategorias] = useState<{ id: string; label: string; orden?: number | null; es_principal?: boolean | null }[]>(CATEGORIAS_DEFAULT);
   const [subcategoriasDB, setSubcategoriasDB] = useState<{ id: any; categoria: string; nombre: string }[]>([]);
   const [subsubcategoriasDB, setSubsubcategoriasDB] = useState<{ id: string | number; categoria: string; subcategoria: string; nombre: string }[]>([]);
+  // Carpetas apagadas con el ojito del sistema de gestión: no aparecen en el
+  // árbol ni en los filtros de la web.
+  const [carpetasOcultas, setCarpetasOcultas] = useState<Set<string>>(new Set());
   const [abiertas, setAbiertas] = useState<Record<string, boolean>>({});
   const [mostrarOtras, setMostrarOtras] = useState(false);
 
@@ -213,6 +221,21 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
         if (subData) setSubcategoriasDB(subData);
         const { data: subsubData } = await supabase.from('subsubcategorias').select('*');
         if (subsubData) setSubsubcategoriasDB(subsubData);
+
+        // El ojito guarda la visibilidad en `visible_web`; si esa columna todavía
+        // no existe en la base, no hay nada oculto y se muestra todo como siempre.
+        const ocultas = new Set<string>();
+        (catData || []).filter((c: any) => c?.visible_web === false)
+          .forEach((c: any) => ocultas.add(claveCarpeta(String(c.id).toLowerCase())));
+        (subData || []).filter((s: any) => s?.visible_web === false)
+          .forEach((s: any) => ocultas.add(claveCarpeta(String(s.categoria).toLowerCase(), String(s.nombre || '').trim().toLowerCase())));
+        (subsubData || []).filter((s: any) => s?.visible_web === false)
+          .forEach((s: any) => ocultas.add(claveCarpeta(
+            String(s.categoria).toLowerCase(),
+            String(s.subcategoria || '').toLowerCase(),
+            String(s.nombre || '').trim().toLowerCase()
+          )));
+        setCarpetasOcultas(ocultas);
       } catch (err) { console.error('Error cargando estructura de categorías:', err); }
     };
     cargarDatos();
@@ -260,9 +283,16 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
     return m;
   }, [productosFiltrados]);
 
-  // Principales reales = las marcadas como es_principal en Supabase.
-  // Sin esa columna, se usan las 4 de fábrica (CATEGORIAS_PRINCIPALES).
-  const marcadasPrincipal = useMemo(() => categorias.filter((c: any) => c.es_principal === true), [categorias]);
+  // Principales reales = las marcadas como es_principal en Supabase, menos las
+  // que estén apagadas con el ojito. Sin la columna se usan las 4 de fábrica.
+  const marcadasPrincipal = useMemo(
+    () => categorias.filter((c: any) => c.es_principal === true && !carpetasOcultas.has(claveCarpeta(String(c.id).toLowerCase()))),
+    [categorias, carpetasOcultas]
+  );
+  // Si en la tabla hay categorías marcadas como principales (aunque todas
+  // estén ocultas) no se recurre a la lista de fábrica: si el gestor apagó
+  // todas, la web no vuelve a mostrarlas por su cuenta.
+  const hayMarcasEnTabla = useMemo(() => categorias.some((c: any) => c.es_principal === true), [categorias]);
 
   // Cuadros de acceso rápido de arriba del catálogo.
   // Las marcas salen de las categorías marcadas como principales en Supabase,
@@ -276,7 +306,8 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
     };
     const sinMayusculas = (t: string) => String(t || '').toLowerCase();
 
-    const lista = marcadasPrincipal.length > 0
+    const enFabrica = Object.entries(EN_FABRICA).map(([id, datos]) => ({ id, ...datos }));
+    const lista = hayMarcasEnTabla
       ? [...marcadasPrincipal]
           .sort((a: any, b: any) => (Number(a.orden) || 0) - (Number(b.orden) || 0))
           .map((c: any) => {
@@ -289,12 +320,12 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
               descripcion: deFabrica?.descripcion || ''
             };
           })
-      : Object.entries(EN_FABRICA).map(([id, datos]) => ({ id, ...datos }));
+      : enFabrica.filter(c => !carpetasOcultas.has(c.id));
 
     return [{ id: 'todos', nombre: 'TODOS LOS PRODUCTOS', imagen: '/imagenes/banner1.webp', descripcion: 'Catálogo completo' }, ...lista];
-  }, [marcadasPrincipal]);
+  }, [marcadasPrincipal, hayMarcasEnTabla, carpetasOcultas]);
   const idsPrincipales = useMemo(() => {
-    if (marcadasPrincipal.length === 0) return IDS_PRINCIPALES;
+    if (!hayMarcasEnTabla) return IDS_PRINCIPALES.filter(id => !carpetasOcultas.has(id));
     const enFabrica = marcadasPrincipal
       .map((c: any) => String(c.id).toLowerCase())
       .filter((id: string) => IDS_PRINCIPALES.includes(id));
@@ -303,30 +334,38 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
       .filter((id: string) => !IDS_PRINCIPALES.includes(id))
       .sort(cmpTexto);
     return [...enFabrica, ...nuevas];
-  }, [marcadasPrincipal]);
+  }, [marcadasPrincipal, hayMarcasEnTabla, carpetasOcultas]);
 
   const principalesFinal = useMemo(() => {
-    if (marcadasPrincipal.length === 0) {
+    if (!hayMarcasEnTabla) {
       return CATEGORIAS_PRINCIPALES.map(p =>
         categorias.find((c: any) => String(c.id).toLowerCase() === p.id) || p
-      );
+      ).filter((c: any) => !carpetasOcultas.has(claveCarpeta(String(c.id).toLowerCase())));
     }
     return [...marcadasPrincipal]
       .sort((a: any, b: any) => (Number(a.orden) || 0) - (Number(b.orden) || 0))
       .map((c: any) => ({ id: String(c.id).toLowerCase(), label: String(c.label || capitalizar(String(c.id).replace(/_/g, ' '))) }));
-  }, [marcadasPrincipal, categorias]);
+  }, [marcadasPrincipal, categorias, carpetasOcultas, hayMarcasEnTabla]);
   
   const otras = useMemo(() => {
     const idsTabla = new Set(categorias.map(c => String(c.id).toLowerCase()));
-    const deTabla = categorias.filter((c: any) => !idsPrincipales.includes(String(c.id).toLowerCase()));
+    const deTabla = categorias
+      .filter((c: any) => !idsPrincipales.includes(String(c.id).toLowerCase()))
+      .filter((c: any) => !carpetasOcultas.has(claveCarpeta(String(c.id).toLowerCase())));
     const derivadas = Object.keys(conteosGlobales).filter(id => !idsTabla.has(id) && !idsPrincipales.includes(id)).map(id => ({ id, label: capitalizar(id.replace(/_/g, ' ')) }));
     return [...deTabla, ...derivadas].filter(c => (conteosGlobales[String(c.id).toLowerCase()]?.total || 0) > 0).sort((a: any, b: any) => cmpTexto(a.label, b.label));
-  }, [categorias, conteosGlobales, idsPrincipales]);
+  }, [categorias, conteosGlobales, idsPrincipales, carpetasOcultas]);
 
   const subsDe = (catId: string) => {
     const mapa = new Map<string, string>();
-    subcategoriasDB.filter(s => String(s.categoria).toLowerCase() === catId).forEach(s => mapa.set(String(s.nombre).trim().toLowerCase(), String(s.nombre).trim()));
-    Object.keys(conteosGlobales[catId]?.subs || {}).forEach(k => { if (!mapa.has(k)) mapa.set(k, capitalizar(k)); });
+    subcategoriasDB
+      .filter(s => String(s.categoria).toLowerCase() === catId)
+      .filter(s => !carpetasOcultas.has(claveCarpeta(catId, String(s.nombre || '').trim().toLowerCase())))
+      .forEach(s => mapa.set(String(s.nombre).trim().toLowerCase(), String(s.nombre).trim()));
+    Object.keys(conteosGlobales[catId]?.subs || {}).forEach(k => {
+      if (carpetasOcultas.has(claveCarpeta(catId, k))) return;
+      if (!mapa.has(k)) mapa.set(k, capitalizar(k));
+    });
     return Array.from(mapa.entries()).map(([key, label]) => ({ key, label, count: conteosGlobales[catId]?.subs[key] || 0 })).sort((a, b) => cmpTexto(a.label, b.label));
   };
 
@@ -334,8 +373,12 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
     const mapa = new Map<string, string>();
     subsubcategoriasDB
       .filter(s => String(s.categoria).toLowerCase() === catId && String(s.subcategoria).toLowerCase() === subKey)
+      .filter(s => !carpetasOcultas.has(claveCarpeta(catId, subKey, String(s.nombre || '').trim().toLowerCase())))
       .forEach(s => mapa.set(String(s.nombre).trim().toLowerCase(), String(s.nombre).trim()));
-    Object.keys(conteosGlobales[catId]?.hijos?.[subKey] || {}).forEach(k => { if (!mapa.has(k)) mapa.set(k, capitalizar(k)); });
+    Object.keys(conteosGlobales[catId]?.hijos?.[subKey] || {}).forEach(k => {
+      if (carpetasOcultas.has(claveCarpeta(catId, subKey, k))) return;
+      if (!mapa.has(k)) mapa.set(k, capitalizar(k));
+    });
     return Array.from(mapa.entries()).map(([key, label]) => ({ key, label, count: conteosGlobales[catId]?.hijos?.[subKey]?.[key] || 0 })).sort((a, b) => cmpTexto(a.label, b.label));
   };
 
