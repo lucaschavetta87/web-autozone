@@ -112,7 +112,6 @@ const formatearCategoria = (valor: string) => valor
   .replace(/\b\w/g, (letra) => letra.toUpperCase());
 
 export default function DistribuidoraIndiaMendoza() {
-  const colorPrincipal = "#000000"; 
 
   // --- ESTADOS DE ENVÍO Y COMPRA ---
   const [metodoEnvio, setMetodoEnvio] = useState('retiro'); 
@@ -127,6 +126,7 @@ export default function DistribuidoraIndiaMendoza() {
   // Ids de categorías apagadas con el ojito del sistema de gestión.
   const [categoriasOcultas, setCategoriasOcultas] = useState<Set<string>>(new Set());
   const [branding, setBranding] = useState<BrandingConfig>({ tema_activo: null, mensaje_tema: '', color_primario: '#111827', color_secundario: '#ffffff', imagen_fondo: null, imagen_banner: null });
+  const colorPrincipal = branding.tema_activo ? branding.color_primario : "#000000";
   const [categoriaActiva, setCategoriaActiva] = useState<string>('todos');
   const [busquedaTermino, setBusquedaTermino] = useState('');
   const [carrito, setCarrito] = useState<ItemCarrito[]>([]);
@@ -929,10 +929,11 @@ export default function DistribuidoraIndiaMendoza() {
           backgroundColor: branding.color_primario,
           color: branding.color_secundario,
           textAlign: 'center',
-          padding: '10px 16px',
-          fontSize: '1rem',
-          fontWeight: 800,
-          letterSpacing: '0.05em'
+          padding: '12px 16px',
+          fontSize: '1.1rem',
+          fontWeight: 900,
+          letterSpacing: '0.05em',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.15)'
         }}>
           {branding.mensaje_tema}
         </div>
@@ -993,8 +994,14 @@ export default function DistribuidoraIndiaMendoza() {
                   left: 0,
                   width: '100%',
                   height: '100%',
-                  backgroundColor: '#1c1917',
-                  backgroundImage: 'linear-gradient(135deg, #1c1917 0%, #292524 55%, #1c1917 100%)',
+                  backgroundColor: branding.tema_activo ? branding.color_secundario : '#1c1917',
+                  backgroundImage: branding.tema_activo && branding.imagen_fondo
+                    ? `url("${branding.imagen_fondo}")`
+                    : branding.tema_activo 
+                      ? `linear-gradient(135deg, ${branding.color_primario}33, ${branding.color_secundario})`
+                      : 'linear-gradient(135deg, #1c1917 0%, #292524 55%, #1c1917 100%)',
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center',
                   zIndex: -5
                 }} />
 
