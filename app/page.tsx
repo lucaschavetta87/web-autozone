@@ -65,6 +65,15 @@ interface CategoriaPortada {
   count: number;
 }
 
+// Configuración de branding temático de la web
+interface BrandingConfig {
+  tema_activo: string | null;
+  mensaje_tema: string;
+  color_primario: string;
+  color_secundario: string;
+  imagen_fondo: string | null;
+  imagen_banner: string | null;
+}
 // Filas de la tabla `portada_web`, configuradas desde el sistema de gestion.
 interface ItemPortada {
   id: number;
@@ -117,6 +126,7 @@ export default function DistribuidoraIndiaMendoza() {
   const [categoriasBase, setCategoriasBase] = useState<CategoriaBD[]>([]);
   // Ids de categorías apagadas con el ojito del sistema de gestión.
   const [categoriasOcultas, setCategoriasOcultas] = useState<Set<string>>(new Set());
+  const [branding, setBranding] = useState<BrandingConfig>({ tema_activo: null, mensaje_tema: '', color_primario: '#111827', color_secundario: '#ffffff', imagen_fondo: null, imagen_banner: null });
   const [categoriaActiva, setCategoriaActiva] = useState<string>('todos');
   const [busquedaTermino, setBusquedaTermino] = useState('');
   const [carrito, setCarrito] = useState<ItemCarrito[]>([]);
@@ -233,7 +243,7 @@ export default function DistribuidoraIndiaMendoza() {
       // Las 5 consultas se disparan en paralelo: antes eran secuenciales y el
       // hero esperaba la SUMA de las tres. Ahora solo espera la más lenta.
       // No cambia la lógica posterior: mismos errores, mismos setters.
-      const [stockRes, categoriasRes, portadaRes, subsRes, subsubsRes] = await Promise.all([
+      const [stockRes, categoriasRes, portadaRes, subsRes, subsubsRes, brandingRes] = await Promise.all([
         supabase
           .from('stock')
           .select('*')
@@ -250,7 +260,9 @@ export default function DistribuidoraIndiaMendoza() {
           .order('orden', { ascending: true }),
         // Ojito del sistema de gestion: lo que este apagado no se muestra aca.
         supabase.from('subcategorias').select('*'),
-        supabase.from('subsubcategorias').select('*')
+        supabase.from('subsubcategorias').select('*'),
+        // Branding tematico: si la tabla no existe, se ignora y la web sigue normal.
+        supabase.from('configuracion_web').select('*').eq('id', 'config').single()
       ]);
 
       const { data, error } = stockRes;
@@ -258,6 +270,19 @@ export default function DistribuidoraIndiaMendoza() {
       const { data: portada, error: portadaError } = portadaRes;
       const { data: subs } = subsRes;
       const { data: subsubs } = subsubsRes;
+      const { data: brandingData, error: brandingError } = brandingRes;
+
+      // Branding tematico: si la tabla no existe o falla, se ignora.
+      if (!brandingError && brandingData) {
+        setBranding({
+          tema_activo: brandingData.tema_activo || null,
+          mensaje_tema: brandingData.mensaje_tema || '',
+          color_primario: brandingData.color_primario || '#111827',
+          color_secundario: brandingData.color_secundario || '#ffffff',
+          imagen_fondo: brandingData.imagen_fondo || null,
+          imagen_banner: brandingData.imagen_banner || null
+        });
+      }
 
       // Ocultos en la web: una carpeta apagada saca TODOS sus productos, no
       // solo la carpeta. Si la columna visible_web todavia no existe en la
@@ -705,7 +730,31 @@ export default function DistribuidoraIndiaMendoza() {
   };
 
   return (
-    <div style={{ position: 'relative', minHeight: '100vh', backgroundColor: '#ffffff', color: '#1f2937', fontFamily: 'sans-serif', overflowX: 'hidden' }}>
+    <div style={{ position: 'relative', minHeight: '100vh', backgroundColor: branding.tema_activo ? branding.color_secundario : '#ffffff', color: '#1f2937', fontFamily: 'sans-serif', overflowX: 'hidden' }}>
+      
+      {branding.tema_activo && (
+        <style>{`
+          :root {
+            --tema-color: ${branding.color_primario};
+            --tema-secundario: ${branding.color_secundario};
+          }
+          .tema-banner {
+            background: linear-gradient(135deg, ${branding.color_primario}22, ${branding.color_secundario});
+          }
+          .tema-boton {
+            background-color: ${branding.color_primario} !important;
+            border-color: ${branding.color_primario} !important;
+            color: ${branding.color_secundario} !important;
+          }
+          .tema-boton:hover {
+            opacity: 0.9;
+          }
+          .tema-mensaje {
+            color: ${branding.color_primario};
+            font-weight: 800;
+          }
+        `}</style>
+      )}
       
       <style>{`
         @keyframes scrollLeft {
@@ -874,6 +923,20 @@ export default function DistribuidoraIndiaMendoza() {
               : { tipo: 'grid' });
           }}
         />
+
+      {branding.tema_activo && branding.mensaje_tema && (
+        <div style={{
+          backgroundColor: branding.color_primario,
+          color: branding.color_secundario,
+          textAlign: 'center',
+          padding: '10px 16px',
+          fontSize: '1rem',
+          fontWeight: 800,
+          letterSpacing: '0.05em'
+        }}>
+          {branding.mensaje_tema}
+        </div>
+      )}
         
         <div style={{ paddingTop: '80px' }}>
           
