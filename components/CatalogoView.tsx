@@ -73,45 +73,9 @@ export type DestinoCatalogo =
   | { tipo: 'producto'; id: number }
   | { tipo: 'grid' };
 
-// Fallback: se usa solo si la columna `es_principal` todavía no existe en
-// Supabase. Si existe, manda lo que se marque desde el sistema de gestión.
-const CATEGORIAS_PRINCIPALES = [
-  { id: 'aromanza', label: 'Aromanza' },
-  { id: 'sagrada_madre', label: 'Sagrada Madre' },
-  { id: 'ganesha', label: 'Aromas Ganesha' },
-  { id: 'iluminarte', label: 'Iluminarte' }
-];
+// Fallback: se usa solo si la tabla `categorias` todavía está vacía.
+const CATEGORIAS_FALLBACK: { id: string; label: string }[] = [];
 
-const IDS_PRINCIPALES = CATEGORIAS_PRINCIPALES.map(c => c.id);
-
-const CATEGORIAS_DEFAULT = [
-  ...CATEGORIAS_PRINCIPALES,
-  { id: 'bazar_banos', label: 'Bazar Baños' },
-  { id: 'carbon_vegetal', label: 'Carbón Vegetal Encendido Rápido' },
-  { id: 'cuencos_armonizadores', label: 'Cuencos y Armonizadores' },
-  { id: 'fuentes_agua', label: 'Fuentes de Agua y Jardín Zen' },
-  { id: 'hornitos_vela', label: 'Hornitos a Vela y Eléctricos' },
-  { id: 'humidificadores', label: 'Humidificadores y Dispensadores' },
-  { id: 'lamparas_sal', label: 'Lámparas de Sal' },
-  { id: 'llamadores_atrapasuenos', label: 'Llamadores y Atrapasueños' },
-  { id: 'llaveros', label: 'Llaveros' },
-  { id: 'otros_ofertas', label: 'Otros Ofertas' },
-  { id: 'piedras_dijes', label: 'Piedras y Dijes' },
-  { id: 'portasahumerios_cascadas', label: 'Portasahumerios y Cascadas de Humo' },
-  { id: 'productos_defumacion', label: 'Productos de Defumación' },
-  { id: 'productos_esotericos', label: 'Productos Esotéricos' },
-  { id: 'regaleria_handicraft', label: 'Regalería y Handicraft' },
-  { id: 'rosarios_denarios', label: 'Rosarios Denarios y Pulas' },
-  { id: 'sahumadores_morteros', label: 'Sahumadores y Morteros' },
-  { id: 'sahumerios_nuna', label: 'Sahumerios Nuna Terra' },
-  { id: 'sales', label: 'Sales' },
-  { id: 'saphirus', label: 'Saphirus' },
-  { id: 'talismanes_ojos', label: 'Talismanes y Ojos' },
-  { id: 'tetera_tazas', label: 'Tetera Tazas y Vasos' },
-  { id: 'tarot_radiestesia', label: 'Tarot y Radiestesia' },
-  { id: 'sahumerios_importados', label: 'Sahumerios Importados' },
-  { id: 'velas', label: '🕯️ Velas' }
-];
 
 const SIN_SUB = '__sin__';
 const PRODUCTOS_POR_PAGINA = 40;
@@ -132,14 +96,14 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
   const [subsubcategoriaActiva, setSubsubcategoriaActiva] = useState<string>('todos');
   const [ordenFiltro, setOrdenFiltro] = useState<Orden>('carpeta');
 
-  const [categorias, setCategorias] = useState<{ id: string; label: string; orden?: number | null; es_principal?: boolean | null }[]>(CATEGORIAS_DEFAULT);
+  const [categorias, setCategorias] = useState<{ id: string; label: string; orden?: number | null }[]>([]);
   const [subcategoriasDB, setSubcategoriasDB] = useState<{ id: any; categoria: string; nombre: string }[]>([]);
   const [subsubcategoriasDB, setSubsubcategoriasDB] = useState<{ id: string | number; categoria: string; subcategoria: string; nombre: string }[]>([]);
   // Carpetas apagadas con el ojito del sistema de gestión: no aparecen en el
   // árbol ni en los filtros de la web.
   const [carpetasOcultas, setCarpetasOcultas] = useState<Set<string>>(new Set());
   const [abiertas, setAbiertas] = useState<Record<string, boolean>>({});
-  const [mostrarOtras, setMostrarOtras] = useState(false);
+
 
   const [aviso, setAviso] = useState('');
   const avisoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -205,13 +169,7 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
   };
 
 
-  const imagenesSubcategorias: Record<string, string> = {
-    'box kit sahumerios': '/imagenes/aromanza.jpg',
-    'conos esferas y pastillas': '/imagenes/ganesha.jpg',
-    'velas aromanza': '/imagenes/iluminarte.jpg',
-    'sahumerios aromanza': '/imagenes/aromanza.jpg',
-  };
-
+ 
   useEffect(() => {
     const cargarDatos = async () => {
       try {
@@ -283,78 +241,39 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
     return m;
   }, [productosFiltrados]);
 
-  // Principales reales = las marcadas como es_principal en Supabase, menos las
-  // que estén apagadas con el ojito. Sin la columna se usan las 4 de fábrica.
-  const marcadasPrincipal = useMemo(
-    () => categorias.filter((c: any) => c.es_principal === true && !carpetasOcultas.has(claveCarpeta(String(c.id).toLowerCase()))),
-    [categorias, carpetasOcultas]
-  );
-  // Si en la tabla hay categorías marcadas como principales (aunque todas
-  // estén ocultas) no se recurre a la lista de fábrica: si el gestor apagó
-  // todas, la web no vuelve a mostrarlas por su cuenta.
-  const hayMarcasEnTabla = useMemo(() => categorias.some((c: any) => c.es_principal === true), [categorias]);
+  // Categorías visibles para el cliente: todas las de la tabla (o del fallback)
+  // que el ojito de la gestión no haya apagado, ordenadas por `orden` y label.
+  const categoriasVisibles = useMemo(() => {
+    const visibles = categorias.filter((c: any) => !carpetasOcultas.has(claveCarpeta(String(c.id).toLowerCase())));
+    return [...visibles].sort((a: any, b: any) => {
+      const oa = Number(a.orden) || 0;
+      const ob = Number(b.orden) || 0;
+      if (oa !== ob) return oa - ob;
+      return String(a.label || '').localeCompare(String(b.label || ''), 'es', { sensitivity: 'base', numeric: true });
+    });
+  }, [categorias, carpetasOcultas]);
 
-  // Cuadros de acceso rápido de arriba del catálogo.
-  // Las marcas salen de las categorías marcadas como principales en Supabase,
-  // así que el mismo grupo se ve acá y en el filtro de la izquierda.
-  const marcasPrincipales = useMemo(() => {
+  // Cuadros de acceso rápido de arriba del catálogo: "Todo el catálogo" + las
+  // categorías. Una sola jerarquía, sin marcas ni categorías adicionales.
+  const categoriasDestacadas = useMemo(() => {
     const EN_FABRICA: Record<string, { nombre: string; imagen: string; descripcion: string }> = {
       aromanza: { nombre: 'AROMANZA', imagen: '/imagenes/aromanza.jpg', descripcion: 'Sahumerios y esencias' },
       sagrada_madre: { nombre: 'SAGRADA MADRE', imagen: '/imagenes/sagrada-madre.jpg', descripcion: 'Sahumerios ecológicos' },
       ganesha: { nombre: 'AROMAS GANESHA', imagen: '/imagenes/ganesha.jpg', descripcion: 'Premium' },
       iluminarte: { nombre: 'ILUMINARTE', imagen: '/imagenes/iluminarte.jpg', descripcion: 'Velas y fanales' }
     };
-    const sinMayusculas = (t: string) => String(t || '').toLowerCase();
-
-    const enFabrica = Object.entries(EN_FABRICA).map(([id, datos]) => ({ id, ...datos }));
-    const lista = hayMarcasEnTabla
-      ? [...marcadasPrincipal]
-          .sort((a: any, b: any) => (Number(a.orden) || 0) - (Number(b.orden) || 0))
-          .map((c: any) => {
-            const id = String(c.id).toLowerCase();
-            const deFabrica = EN_FABRICA[id];
-            return {
-              id,
-              nombre: sinMayusculas(c.label).toUpperCase(),
-              imagen: String(c.imagen_url || '').trim() || deFabrica?.imagen || '/imagenes/banner1.webp',
-              descripcion: deFabrica?.descripcion || ''
-            };
-          })
-      : enFabrica.filter(c => !carpetasOcultas.has(c.id));
-
+    const lista = categoriasVisibles.map((c: any) => {
+      const id = String(c.id).toLowerCase();
+      const deFabrica = EN_FABRICA[id];
+      return {
+        id,
+        nombre: String(c.label || c.nombre || capitalizar(String(c.id).replace(/_/g, ' '))).toUpperCase(),
+        imagen: String(c.imagen_url || '').trim() || deFabrica?.imagen || '/imagenes/banner1.webp',
+        descripcion: deFabrica?.descripcion || ''
+      };
+    });
     return [{ id: 'todos', nombre: 'TODOS LOS PRODUCTOS', imagen: '/imagenes/banner1.webp', descripcion: 'Catálogo completo' }, ...lista];
-  }, [marcadasPrincipal, hayMarcasEnTabla, carpetasOcultas]);
-  const idsPrincipales = useMemo(() => {
-    if (!hayMarcasEnTabla) return IDS_PRINCIPALES.filter(id => !carpetasOcultas.has(id));
-    const enFabrica = marcadasPrincipal
-      .map((c: any) => String(c.id).toLowerCase())
-      .filter((id: string) => IDS_PRINCIPALES.includes(id));
-    const nuevas = marcadasPrincipal
-      .map((c: any) => String(c.id).toLowerCase())
-      .filter((id: string) => !IDS_PRINCIPALES.includes(id))
-      .sort(cmpTexto);
-    return [...enFabrica, ...nuevas];
-  }, [marcadasPrincipal, hayMarcasEnTabla, carpetasOcultas]);
-
-  const principalesFinal = useMemo(() => {
-    if (!hayMarcasEnTabla) {
-      return CATEGORIAS_PRINCIPALES.map(p =>
-        categorias.find((c: any) => String(c.id).toLowerCase() === p.id) || p
-      ).filter((c: any) => !carpetasOcultas.has(claveCarpeta(String(c.id).toLowerCase())));
-    }
-    return [...marcadasPrincipal]
-      .sort((a: any, b: any) => (Number(a.orden) || 0) - (Number(b.orden) || 0))
-      .map((c: any) => ({ id: String(c.id).toLowerCase(), label: String(c.label || capitalizar(String(c.id).replace(/_/g, ' '))) }));
-  }, [marcadasPrincipal, categorias, carpetasOcultas, hayMarcasEnTabla]);
-  
-  const otras = useMemo(() => {
-    const idsTabla = new Set(categorias.map(c => String(c.id).toLowerCase()));
-    const deTabla = categorias
-      .filter((c: any) => !idsPrincipales.includes(String(c.id).toLowerCase()))
-      .filter((c: any) => !carpetasOcultas.has(claveCarpeta(String(c.id).toLowerCase())));
-    const derivadas = Object.keys(conteosGlobales).filter(id => !idsTabla.has(id) && !idsPrincipales.includes(id)).map(id => ({ id, label: capitalizar(id.replace(/_/g, ' ')) }));
-    return [...deTabla, ...derivadas].filter(c => (conteosGlobales[String(c.id).toLowerCase()]?.total || 0) > 0).sort((a: any, b: any) => cmpTexto(a.label, b.label));
-  }, [categorias, conteosGlobales, idsPrincipales, carpetasOcultas]);
+  }, [categoriasVisibles]);
 
   const subsDe = (catId: string) => {
     const mapa = new Map<string, string>();
@@ -708,7 +627,8 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
         .grupo-productos { margin-bottom: 36px; }
 
         .grid-productos { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 25px; }
-        .card-producto { background-color: #fff; border-radius: 16px; overflow: hidden; border: 1px solid #f3f4f6; display: flex; flex-direction: column; justify-content: space-between; transition: all 0.3s ease; box-shadow: 0 4px 10px rgba(0,0,0,0.02); }
+        .card-producto { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease; box-shadow: 0 4px 12px rgba(15,23,42,0.04); }
+        .card-producto:hover { transform: translateY(-4px); border-color: #CBD5E1; box-shadow: 0 16px 32px -12px rgba(15,23,42,0.14); }
         .card-producto:hover { box-shadow: 0 10px 25px rgba(0,0,0,0.08); transform: translateY(-4px); }
         .img-contenedor-mobile { width: 100%; height: 200px; overflow: hidden; cursor: pointer; background: #f9fafb; display: flex; align-items: center; justify-content: center; }
         .img-catalogo { width: 100%; height: 100%; object-fit: contain; padding: 10px; }
@@ -768,7 +688,7 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
         once
       >
       <div className="grid-marcas">
-        {marcasPrincipales.map((marca) => {
+        {categoriasDestacadas.map((marca) => {
           const esActiva = String(categoriaActiva).toLowerCase() === marca.id.toLowerCase();
           const count = marca.id === 'todos' ? productosFiltrados.length : conteosGlobales[marca.id.toLowerCase()]?.total || 0;
             
@@ -834,17 +754,8 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
               <span style={{ marginLeft: 'auto', fontSize: '0.75rem', color: '#9ca3af', fontWeight: 700 }}>{productosFiltrados.length}</span>
             </div>
 
-            <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#9ca3af', textTransform: 'uppercase', padding: '24px 10px 10px', letterSpacing: '0.5px' }}>Marcas principales</div>
-            {principalesFinal.map(cat => renderCarpetaSidebar(cat))}
-
-            {otras.length > 0 && (
-              <>
-                <div onClick={() => setMostrarOtras(!mostrarOtras)} style={{ fontSize: '0.72rem', fontWeight: 800, color: '#9ca3af', textTransform: 'uppercase', padding: '24px 10px 10px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', letterSpacing: '0.5px' }}>
-                  <span style={{ width: '12px', display: 'flex', justifyContent: 'center' }}>{mostrarOtras ? '▼' : '▶'}</span> Otras categorías ({otras.length})
-                </div>
-                {mostrarOtras && otras.map(cat => renderCarpetaSidebar(cat))}
-              </>
-            )}
+            <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#9ca3af', textTransform: 'uppercase', padding: '24px 10px 10px', letterSpacing: '0.5px' }}>Categorías</div>
+            {categoriasVisibles.map(cat => renderCarpetaSidebar(cat))}
           </div>
         </aside>
 
@@ -876,7 +787,7 @@ export default function CatalogoView({ productosFiltrados, productosPaginados, b
             <div className="grid-subcategorias-visual">
               {subcategoriasVisualesConConteo.map(sub => (
                 <div key={`visual-${sub.key}`} className="card-subcat-visual" onClick={() => manejarSeleccionSubcategoria(categoriaActiva, sub.key)}>
-                  <img src={imagenesSubcategorias[sub.key] || sub.imagen || '/imagenes/banner.jpg'} alt={sub.label} loading="lazy" />
+                  <img src={sub.imagen || '/imagenes/banner.jpg'} alt={sub.label} loading="lazy" />
                   <div className="titulo-subcat-visual">
                     <h4 style={{ margin: 0, fontSize: '0.9rem', fontWeight: '800', color: '#1f2937', textTransform: 'uppercase' }}>{sub.label}</h4>
                     <span style={{ fontSize: '0.75rem', color: azulModerno, fontWeight: '700' }}>{sub.count} PRODUCTOS</span>

@@ -14,7 +14,7 @@ export default function NosotrosView({ azulModerno }: NosotrosProps) {
       </h1>
       
       <p style={{ fontSize: '1.1rem', lineHeight: 1.7, color: '#4b5563', textAlign: 'center', marginBottom: '40px' }}>
-        Somos una distribuidora líder en Mendoza especializada en la venta mayorista y minorista de productos directos de la India, aromaterapia, sahumerios y artículos de bazar de primera calidad.
+        Somos AUTO ZONE, una distribuidora en Mendoza especializada en la venta mayorista y minorista de accesorios para autos, con envíos a todo el país.
       </p>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '30px', marginTop: '40px' }}>
@@ -27,7 +27,7 @@ export default function NosotrosView({ azulModerno }: NosotrosProps) {
         <div style={{ backgroundColor: '#f9fafb', padding: '30px', borderRadius: '20px', border: '1px solid #e5e7eb', textAlign: 'center' }}>
           <FaShieldAlt size={35} color={azulModerno} style={{ marginBottom: '15px' }} />
           <h3 style={{ fontSize: '1.2rem', fontWeight: 800, marginBottom: '10px' }}>Compromiso y Calidad</h3>
-          <p style={{ color: '#6b7280', fontSize: '0.95rem' }}>Seleccionamos rigurosamente cada marca original como Aromanza, Sagrada Madre e Iluminarte.</p>
+          <p style={{ color: '#6b7280', fontSize: '0.95rem' }}>Trabajamos con las mejores marcas del mercado automotriz y seleccionamos cada producto para ofrecer calidad y precio competitivo.</p>
         </div>
 
         <div style={{ backgroundColor: '#f9fafb', padding: '30px', borderRadius: '20px', border: '1px solid #e5e7eb', textAlign: 'center' }}>
