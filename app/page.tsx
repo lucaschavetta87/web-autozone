@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabase';
+import { normalizarUrlImagen } from '../lib/imagenes';
 import WhatsAppChat from '../components/WhatsAppChat';
 import {
   FaCheckCircle,
@@ -88,82 +89,6 @@ interface ItemPortada {
 }
 
 const DURACION_TRANSICION_FONDO = 2000;
-
-// Productos de muestra que rotan automáticamente mientras no haya stock cargado en Supabase
-const PRODUCTOS_DESTACADOS_DEMO: Producto[] = [
-  {
-    id: -101,
-    nombre: 'Shampoo Snow Foam pH Neutro Alta Espuma 5L',
-    precio: 24500,
-    img: '/imagenes/cat-lavado.jpg',
-    categoria: 'estetica vehicular',
-    descripcion: 'Espuma activa de alta densidad para prelavado seguro sin dañar ceras ni selladores.',
-    esDemo: true
-  },
-  {
-    id: -102,
-    nombre: 'Kit Cree LED Alta Potencia H4 / H7 30.000 Lúmenes',
-    precio: 36900,
-    img: '/imagenes/hero-audio-led.jpg',
-    categoria: 'iluminacion cree led',
-    descripcion: 'Iluminación blanco frío 6500K con cooler de alta disipación y encendido instantáneo.',
-    esDemo: true
-  },
-  {
-    id: -103,
-    nombre: 'Parlantes Coaxiales 6.5" 350W Car Audio Par',
-    precio: 48000,
-    img: '/imagenes/cat-audio-led.jpg',
-    categoria: 'sonido vehicular',
-    descripcion: 'Sonido nítido y graves definidos para puertas delanteras o traseras.',
-    esDemo: true
-  },
-  {
-    id: -104,
-    nombre: 'Cera Selladora Cerámica Hidrofóbica SiO2 500ml',
-    precio: 18900,
-    img: '/imagenes/cat-pulido.jpg',
-    categoria: 'estetica vehicular',
-    descripcion: 'Brillo espejo inmediato y repelencia extrema al agua y suciedad.',
-    esDemo: true
-  },
-  {
-    id: -105,
-    nombre: 'Estéreo Multimedia Bluetooth USB / Manos Libres',
-    precio: 54500,
-    img: '/imagenes/hero-audio-led.jpg',
-    categoria: 'sonido vehicular',
-    descripcion: 'Reproductor con doble puerto USB, carga rápida, Bluetooth y control remoto.',
-    esDemo: true
-  },
-  {
-    id: -106,
-    nombre: 'Pack x3 Paños Microfibra Ultra Felpa 600 GSM',
-    precio: 14200,
-    img: '/imagenes/hero-autozone.jpg',
-    categoria: 'estetica vehicular',
-    descripcion: 'Microfibra sin bordes para secado, retiro de ceras y acabado sin microrayas.',
-    esDemo: true
-  },
-  {
-    id: -107,
-    nombre: 'Barra LED Off-Road Curva 180W Doble Fila',
-    precio: 62000,
-    img: '/imagenes/cat-audio-led.jpg',
-    categoria: 'iluminacion cree led',
-    descripcion: 'Carcasa de aluminio resistente al agua IP67 ideal para camionetas y 4x4.',
-    esDemo: true
-  },
-  {
-    id: -108,
-    nombre: 'Revividor de Cubiertas y Plásticos Exteriores Gel 1L',
-    precio: 13500,
-    img: '/imagenes/cat-lavado.jpg',
-    categoria: 'estetica vehicular',
-    descripcion: 'Acabado satinado de larga duración resistente al agua y polvo.',
-    esDemo: true
-  }
-];
 
 const normalizarCategoria = (valor: unknown) => String(valor ?? '').trim().toLowerCase();
 
@@ -416,7 +341,9 @@ export default function AutoZoneMendoza() {
         setFilasNovedades(filas.filter((f) => f.tipo === 'novedad'));
         setFilasOfertas(filas.filter((f) => f.tipo === 'oferta'));
         setBannersHero(
-          portada.filter((f) => f.tipo === 'banner' && f.imagen_url).map((f) => f.imagen_url as string)
+          portada
+            .filter((f) => f.tipo === 'banner' && f.imagen_url)
+            .map((f) => normalizarUrlImagen(f.imagen_url))
         );
         setPortadaResuelta(true);
       }
@@ -445,13 +372,22 @@ export default function AutoZoneMendoza() {
           .map((item: any) => ({
             id: Number(item.id),
             nombre: item.nombre,
-            precio: Number(item.precio_mayorista || 0),
-            img: item.imagen_url || `https://picsum.photos/seed/${item.id}/400/400`,
+            // Precio minorista por defecto. Los mayoristas aprobados veran el
+            // precio mayorista cuando este implementado el login de clientes.
+            precio: Number(item.precio_minorista || item.precio_mayorista || 0),
+            img:
+              normalizarUrlImagen(item.imagen_url) ||
+              obtenerImagenFallbackCategoria(String(item.categoria || '').toLowerCase().trim()),
             categoria: String(item.categoria || 'general').toLowerCase().trim(),
             subcategoria: item.subcategoria ? String(item.subcategoria).toLowerCase().trim() : undefined,
             subsubcategoria: item.subsubcategoria ? String(item.subsubcategoria).toLowerCase().trim() : undefined,
             descripcion: item.descripcion || 'Consulte variedades disponibles.',
-            variedades: Array.isArray(item.variedades) ? item.variedades : [],
+            variedades: Array.isArray(item.variedades)
+              ? item.variedades.map((v: any) => ({
+                  ...v,
+                  imagen_url: normalizarUrlImagen(v?.imagen_url)
+                }))
+              : [],
             sin_stock: Boolean(item.sin_stock)
           }));
         setProductosBase(mapeados);
@@ -495,7 +431,7 @@ export default function AutoZoneMendoza() {
             .sort((a, b) => (Number(a.orden) || 0) - (Number(b.orden) || 0))
             .map((categoria) => {
               const id = normalizarCategoria(categoria.id);
-              const imagenSubida = String(categoria.imagen_url || '').trim();
+              const imagenSubida = normalizarUrlImagen(categoria.imagen_url);
               return {
                 id,
                 label: String(categoria.label || categoria.nombre || formatearCategoria(id)).trim(),
@@ -521,7 +457,7 @@ export default function AutoZoneMendoza() {
       const id = normalizarCategoria(categoria.id);
       if (!id || idsPrincipales.has(id)) return;
       const label = String(categoria.label || categoria.nombre || formatearCategoria(id)).trim();
-      const imagenCategoria = String(categoria.imagen_url || '').trim();
+      const imagenCategoria = normalizarUrlImagen(categoria.imagen_url);
       categoriasPorId.set(id, {
         id,
         label,
@@ -573,9 +509,9 @@ export default function AutoZoneMendoza() {
 
   const totalPaginas = Math.ceil(productosFiltrados.length / productosPorPagina);
 
-  // Usa productos reales si existen; si no, usa el catálogo de muestra para mantener movimiento continuo
+  // Solo se muestran productos reales cargados desde el sistema de gestion.
   const fuenteProductosCarrusel = useMemo(() => {
-    return productosBase.length > 0 ? productosBase : PRODUCTOS_DESTACADOS_DEMO;
+    return productosBase;
   }, [productosBase]);
 
   const novedadesMarquee = useMemo(() => {
