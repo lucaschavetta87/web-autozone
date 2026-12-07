@@ -27,6 +27,8 @@ import {
 import Navbar from '../components/Navbar';
 import CatalogoView, { type DestinoCatalogo } from '../components/CatalogoView';
 import CartSidebar from '../components/CartSidebar';
+import PerfilClienteModal from '../components/PerfilClienteModal';
+import { aplicarOferta, calcularPrecio, esMayorista as esClienteMayorista, type ClienteWeb } from '../lib/precios';
 import NosotrosView from '../components/NosotrosVIew';
 import ContactoView from '../components/ContactoView';
 
@@ -42,6 +44,9 @@ interface Producto {
   id: number;
   nombre: string;
   precio: number;
+  precioMinorista?: number;
+  precioMayorista?: number;
+  precioOferta?: number | null;
   img: string;
   categoria: string;
   subcategoria?: string;
@@ -183,9 +188,28 @@ export default function AutoZoneMendoza() {
   const [vista, setVista] = useState<'inicio' | 'catalogo' | 'nosotros' | 'contacto'>('inicio');
 
   // --- ESTADOS DE PRODUCTOS Y CARRITO ---
-  const [productosBase, setProductosBase] = useState<Producto[]>([]);
+  const [productosCrudos, setProductosCrudos] = useState<Producto[]>([]);
   const [categoriasBase, setCategoriasBase] = useState<CategoriaBD[]>([]);
   const [categoriasOcultas, setCategoriasOcultas] = useState<Set<string>>(new Set());
+  const [cliente, setCliente] = useState<ClienteWeb | null>(null);
+  const [mostrarPerfil, setMostrarPerfil] = useState(false);
+
+  // Los precios se recalculan en el navegador según la cuenta logueada.
+  const mayorista = esClienteMayorista(cliente);
+  const productosBase = useMemo(
+    () =>
+      productosCrudos.map((producto) => ({
+        ...producto,
+        precio: calcularPrecio(
+          {
+            precioMinorista: producto.precioMinorista,
+            precioMayorista: producto.precioMayorista,
+          },
+          cliente
+        ),
+      })),
+    [productosCrudos, cliente]
+  );
   const [branding, setBranding] = useState<BrandingConfig>({
     tema_activo: null,
     mensaje_tema: '',
@@ -372,9 +396,11 @@ export default function AutoZoneMendoza() {
           .map((item: any) => ({
             id: Number(item.id),
             nombre: item.nombre,
-            // Precio minorista por defecto. Los mayoristas aprobados veran el
-            // precio mayorista cuando este implementado el login de clientes.
+            // Guardamos ambos precios. `productosBase` calcula el efectivo
+            // según si el visitante está logueado o no.
             precio: Number(item.precio_minorista || item.precio_mayorista || 0),
+            precioMinorista: Number(item.precio_minorista || 0),
+            precioMayorista: Number(item.precio_mayorista || 0),
             img:
               normalizarUrlImagen(item.imagen_url) ||
               obtenerImagenFallbackCategoria(String(item.categoria || '').toLowerCase().trim()),
@@ -390,7 +416,7 @@ export default function AutoZoneMendoza() {
               : [],
             sin_stock: Boolean(item.sin_stock)
           }));
-        setProductosBase(mapeados);
+        setProductosCrudos(mapeados);
       }
     } catch (err: any) {
       console.error('Falla en la red o promesa:', JSON.stringify(err, null, 2));
@@ -399,6 +425,87 @@ export default function AutoZoneMendoza() {
 
   useEffect(() => {
     cargarProductosNube();
+  }, []);
+
+  // --- SESIÓN DEL CLIENTE WEB (LOGIN CON GOOGLE) ---
+  useEffect(() => {
+    let cancelado = false;
+
+    fetch('/api/auth/me', { cache: 'no-store' })
+      .then((respuesta) => respuesta.json())
+      .then((datos) => {
+        if (cancelado) return;
+        const cuenta = (datos?.cliente as ClienteWeb | null) || null;
+        setCliente(cuenta);
+        if (cuenta && !cuenta.perfil_completo) setMostrarPerfil(true);
+      })
+      .catch((error) => {
+        console.error('No se pudo leer la sesión:', error);
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
+  // Avisos después de volver de Google.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const login = params.get('login');
+    if (!login) return;
+
+    const mensajes: Record<string, string> = {
+      ok: '¡Sesión iniciada! Ya ves los precios mayoristas.',
+      cancelado: 'Cancelaste el inicio de sesión con Google.',
+      inactivo: 'Tu cuenta está desactivada. Contactá a la distribuidora.',
+      config: 'El inicio de sesión con Google no está configurado.',
+      error: 'No se pudo iniciar sesión con Google. Intentá nuevamente.'
+    };
+    if (mensajes[login]) setNotificacion(mensajes[login]);
+    if (params.get('perfil') === '1') setMostrarPerfil(true);
+
+    const url = new URL(window.location.href);
+    url.searchParams.delete('login');
+    url.searchParams.delete('perfil');
+    window.history.replaceState({}, '', url.toString());
+  }, []);
+
+  // Al cambiar de cuenta, actualizamos los precios que ya están en el carrito.
+  useEffect(() => {
+    setCarrito((previo) => {
+      let huboCambios = false;
+      const actualizado = previo.map((item) => {
+        const base = productosBase.find((p) => Number(p.id) === Number(item.producto.id));
+        if (!base) return item;
+
+        const oferta = item.producto.precioOferta;
+        const precio = oferta ? aplicarOferta(base.precio, oferta) : base.precio;
+        if (item.producto.precio === precio) return item;
+
+        huboCambios = true;
+        return {
+          ...item,
+          producto: {
+            ...item.producto,
+            precio,
+            precioMinorista: base.precioMinorista,
+            precioMayorista: base.precioMayorista,
+          },
+        };
+      });
+      return huboCambios ? actualizado : previo;
+    });
+  }, [productosBase]);
+
+  const cerrarSesion = useCallback(async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } finally {
+      setCliente(null);
+      setMostrarPerfil(false);
+      setNotificacion('Sesión cerrada. Volviste a ver los precios minoristas.');
+    }
   }, []);
 
   // --- FILTRADO Y PAGINACIÓN ---
@@ -974,6 +1081,9 @@ export default function AutoZoneMendoza() {
               primero ? { tipo: 'producto', id: Number(primero.id) } : { tipo: 'grid' }
             );
           }}
+          cliente={cliente}
+          onAbrirPerfil={() => setMostrarPerfil(true)}
+          onLogout={cerrarSesion}
         />
 
         {/* Banner superior temático (si está activo desde el panel) */}
@@ -1752,8 +1862,9 @@ export default function AutoZoneMendoza() {
                     }}
                   >
                     {ofertasFinales.map(({ producto, precioOferta }) => {
-                      const precioMostrar =
-                        precioOferta && precioOferta > 0 ? precioOferta : producto.precio;
+                      // La oferta nunca puede quedar por encima del precio que
+                      // le corresponde al cliente (por ejemplo, un mayorista).
+                      const precioMostrar = aplicarOferta(producto.precio, precioOferta);
                       return (
                         <div key={`oferta-${producto.id}`} className="az-product-card">
                           <div
@@ -1836,7 +1947,14 @@ export default function AutoZoneMendoza() {
                                 type="button"
                                 disabled={producto.sin_stock}
                                 onClick={() =>
-                                  agregarAlCarrito({ ...producto, precio: precioMostrar }, 1)
+                                  agregarAlCarrito(
+                                    {
+                                      ...producto,
+                                      precio: precioMostrar,
+                                      precioOferta: precioOferta && precioOferta > 0 ? precioOferta : null
+                                    },
+                                    1
+                                  )
                                 }
                                 style={{
                                   flex: 1,
@@ -2146,6 +2264,21 @@ export default function AutoZoneMendoza() {
           direccion={direccion}
           setDireccion={setDireccion}
           vaciarCarrito={() => setCarrito([])}
+          cliente={cliente}
+          esMayorista={mayorista}
+          onPerfilIncompleto={() => setMostrarPerfil(true)}
+        />
+      )}
+
+      {mostrarPerfil && cliente && (
+        <PerfilClienteModal
+          cliente={cliente}
+          obligatorio={!cliente.perfil_completo}
+          onGuardado={(actualizado) => {
+            setCliente(actualizado);
+            setNotificacion('Perfil actualizado. ¡Ya podés confirmar tu pedido!');
+          }}
+          onCerrar={() => setMostrarPerfil(false)}
         />
       )}
 

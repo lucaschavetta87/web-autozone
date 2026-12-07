@@ -1,11 +1,11 @@
 "use client";
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   FaShoppingCart, FaTimes, FaMinus, FaPlus,
   FaWhatsapp, FaStore, FaMotorcycle,
-  FaBoxOpen, FaFilePdf, FaUserTie, FaTrashAlt
+  FaBoxOpen, FaFilePdf, FaUserTie, FaTrashAlt, FaTag
 } from 'react-icons/fa';
-import { supabase } from '../lib/supabase';
+import type { ClienteWeb } from '../lib/precios';
 
 interface Variedad {
   id: string;
@@ -40,6 +40,9 @@ interface CartSidebarProps {
   setDireccion: (dir: string) => void;
   vendedoresDisponibles?: string[];
   vaciarCarrito: () => void; // 👈 NUEVA PROP INTERFAZ
+  cliente?: ClienteWeb | null;
+  esMayorista?: boolean;
+  onPerfilIncompleto?: () => void;
 }
 
 const WHATSAPP_NUMERO = '5492616408145';
@@ -49,12 +52,16 @@ export default function CartSidebar({
   azulModerno, metodoEnvio, setMetodoEnvio,
   direccion, setDireccion,
   vendedoresDisponibles = [],
-  vaciarCarrito // 👈 RECIBIMOS LA FUNCIÓN
+  vaciarCarrito, // 👈 RECIBIMOS LA FUNCIÓN
+  cliente = null,
+  esMayorista = false,
+  onPerfilIncompleto
 }: CartSidebarProps) {
 
   const [pasoCheckout, setPasoCheckout] = useState(false);
   const [nombreCliente, setNombreCliente] = useState('');
   const [telefonoCliente, setTelefonoCliente] = useState('');
+  const [emailCliente, setEmailCliente] = useState('');
   const [provincia, setProvincia] = useState('Mendoza');
   const [departamento, setDepartamento] = useState('');
   const [localidadNueva, setLocalidadNueva] = useState('');
@@ -63,6 +70,19 @@ export default function CartSidebar({
   const [transporteNuevo, setTransporteNuevo] = useState('');
   const [vendedorAsignado, setVendedorAsignado] = useState('');
   const [guardando, setGuardando] = useState(false);
+
+  // Precargamos los datos que el cliente ya cargó en su perfil.
+  useEffect(() => {
+    if (!cliente) return;
+    setNombreCliente(`${cliente.nombre || ''} ${cliente.apellido || ''}`.trim());
+    setTelefonoCliente(cliente.telefono || '');
+    setEmailCliente(cliente.email || '');
+    setLocalidadNueva(cliente.localidad || '');
+    setDomicilioNuevo(cliente.domicilio || '');
+    setCodigoPostalNuevo(cliente.codigo_postal || '');
+    // Solo cuando cambia la cuenta logueada.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cliente?.id]);
 
   const inputStyle: React.CSSProperties = {
     width: '100%', padding: '12px 16px', borderRadius: '12px',
@@ -184,48 +204,68 @@ export default function CartSidebar({
     try {
       setGuardando(true);
 
-      const direccionCompleta = metodoEnvio === 'envio' 
-        ? `${direccion}, ${departamento}, ${provincia}` 
+      const direccionCompleta = metodoEnvio === 'envio'
+        ? `${direccion}, ${departamento}, ${provincia}`
         : 'Retiro en local';
 
       const vendedorFinal = vendedorAsignado.trim() || null;
 
-      const productosConVendedor = carrito.map(it => ({ ...it, vendedor: vendedorFinal }));
-
-      const { error: errorSupabase } = await supabase
-        .from('pedidos_web')
-        .insert([{
+      // El servidor recalcula precios y total: el navegador solo manda qué
+      // productos y cantidades quiere. No puede cambiar su descuento ni el total.
+      const respuesta = await fetch('/api/pedidos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           nombre: nombreCliente.trim(),
           telefono: telefonoCliente.trim(),
+          email: emailCliente.trim() || null,
           metodo_envio: metodoEnvio,
           direccion: direccionCompleta,
-          productos: productosConVendedor,
-          total: totalCarrito,
-          estado: 'pendiente',
-          vendedor: vendedorFinal,
           localidad: localidadNueva.trim() || null,
           domicilio: domicilioNuevo.trim() || null,
           codigo_postal: codigoPostalNuevo.trim() || null,
-          transporte: transporteNuevo || null
-        }]);
+          transporte: transporteNuevo || null,
+          vendedor: vendedorFinal,
+          items: carrito.map((item) => ({
+            id: item.producto.id,
+            cantidad: item.cantidad,
+            variedad: item.variedad ? { id: item.variedad.id } : null,
+          })),
+        }),
+      });
 
-      if (errorSupabase) {
-        console.error("Error al guardar en Supabase:", errorSupabase.message);
-        await supabase.from('pedidos_web').insert([{
-          nombre: nombreCliente.trim(),
-          telefono: telefonoCliente.trim(),
-          metodo_envio: metodoEnvio,
-          direccion: direccionCompleta,
-          productos: productosConVendedor,
-          total: totalCarrito,
-          estado: 'pendiente'
-        }]);
+      const datos = await respuesta.json().catch(() => ({}));
+
+      if (!respuesta.ok) {
+        if (datos?.perfil_incompleto) {
+          alert('Completá tus datos personales antes de confirmar el pedido.');
+          onPerfilIncompleto?.();
+          return;
+        }
+        alert(datos?.error || 'No se pudo generar el pedido. Intentá nuevamente.');
+        return;
       }
 
-      let mensaje = `✨ *NUEVO PEDIDO - DISTRIBUIDORA INDIA* ✨\n\n`;
+      const totalFinal = Number(datos?.pedido?.total);
+      const totalMostrar = Number.isFinite(totalFinal) ? totalFinal : totalCarrito;
+
+      // Usamos los precios que calculó el servidor para el mensaje.
+      const productosServidor = Array.isArray(datos?.productos) ? datos.productos : null;
+
+      let mensaje = `✨ *NUEVO PEDIDO - AUTO ZONE DISTRIBUIDORES* ✨\n\n`;
       mensaje += `*Datos del Cliente:*\n`;
       mensaje += `👤 Nombre: ${nombreCliente}\n`;
       mensaje += `📱 Teléfono: ${telefonoCliente}\n`;
+      if (emailCliente.trim()) {
+        mensaje += `✉️ Email: ${emailCliente.trim()}\n`;
+      }
+      if (esMayorista) {
+        mensaje += `🏷️ *Precio mayorista*`;
+        if (cliente && Number(cliente.descuento_especial) > 0) {
+          mensaje += ` (${cliente.descuento_especial}% extra)`;
+        }
+        mensaje += `\n`;
+      }
       if (vendedorFinal) {
         mensaje += `🧑‍💼 Vendedor asignado: ${vendedorFinal}\n`;
       }
@@ -242,7 +282,7 @@ export default function CartSidebar({
         mensaje += `🚚 Transporte: ${transporteNuevo}\n`;
       }
       mensaje += `\n`;
-      
+
       if (metodoEnvio === 'envio') {
         mensaje += `🚚 *Método:* Envío a domicilio\n`;
         mensaje += `📍 *Dirección:* ${direccionCompleta}\n\n`;
@@ -251,16 +291,25 @@ export default function CartSidebar({
       }
 
       mensaje += `*Detalle del Pedido:*\n`;
-      carrito.forEach(item => {
-        const textoVariedad = item.variedad ? ` (${item.variedad.nombre})` : '';
-        mensaje += `- ${item.cantidad}x ${item.producto.nombre}${textoVariedad} ($${(item.producto.precio * item.cantidad).toLocaleString('es-AR')})\n`;
-      });
-      
-      mensaje += `\n💰 *Total estimado: $${totalCarrito.toLocaleString('es-AR')}*\n\n`;
+      if (productosServidor) {
+        productosServidor.forEach((item: any) => {
+          const textoVariedad = item?.variedad?.nombre ? ` (${item.variedad.nombre})` : '';
+          const precio = Number(item?.producto?.precio) || 0;
+          const cantidad = Number(item?.cantidad) || 0;
+          mensaje += `- ${cantidad}x ${item?.producto?.nombre || 'Producto'}${textoVariedad} ($${(precio * cantidad).toLocaleString('es-AR')})\n`;
+        });
+      } else {
+        carrito.forEach((item) => {
+          const textoVariedad = item.variedad ? ` (${item.variedad.nombre})` : '';
+          mensaje += `- ${item.cantidad}x ${item.producto.nombre}${textoVariedad} ($${(item.producto.precio * item.cantidad).toLocaleString('es-AR')})\n`;
+        });
+      }
+
+      mensaje += `\n💰 *Total estimado: $${totalMostrar.toLocaleString('es-AR')}*\n\n`;
       mensaje += `¿Me confirman disponibilidad y medios de pago por favor?`;
 
       window.open(`https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(mensaje)}`, '_blank');
-      
+
       setPasoCheckout(false);
       setMostrarCarrito(false);
 
@@ -464,6 +513,18 @@ export default function CartSidebar({
                   <label style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Teléfono (WhatsApp) *</label>
                   <input type="tel" value={telefonoCliente} onChange={e => setTelefonoCliente(e.target.value)} style={inputStyle} placeholder="Ej: 261 555 5555" />
                 </div>
+
+                <div style={{ marginBottom: '20px' }}>
+                  <label style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Email (Opcional)</label>
+                  <input type="email" value={emailCliente} onChange={e => setEmailCliente(e.target.value)} style={inputStyle} placeholder="Ej: juan@correo.com" />
+                </div>
+
+                {esMayorista && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#ecfdf5', border: '1px solid #a7f3d0', color: '#047857', borderRadius: '10px', padding: '10px 12px', fontWeight: 800, fontSize: '0.82rem', marginBottom: '20px' }}>
+                    <FaTag size={13} /> Estás comprando con precio mayorista
+                    {cliente && Number(cliente.descuento_especial) > 0 ? ` + ${cliente.descuento_especial}% de descuento` : ''}
+                  </div>
+                )}
 
                 <div style={{ marginBottom: '25px' }}>
                   <label style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>

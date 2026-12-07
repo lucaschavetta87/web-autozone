@@ -9,9 +9,14 @@ import {
   FaStore,
   FaUsers,
   FaEnvelope,
-  FaWhatsapp
+  FaWhatsapp,
+  FaGoogle,
+  FaUserCircle,
+  FaSignOutAlt,
+  FaIdBadge
 } from 'react-icons/fa';
 import BuscarCatalogo from './BuscarCatalogo';
+import type { ClienteWeb } from '../lib/precios';
 
 type Vista = 'inicio' | 'catalogo' | 'nosotros' | 'contacto';
 
@@ -24,6 +29,9 @@ interface NavbarProps {
   productos?: any[];
   onElegirProducto?: (producto: any) => void;
   onVerTodos?: (termino: string) => void;
+  cliente?: ClienteWeb | null;
+  onAbrirPerfil?: () => void;
+  onLogout?: () => void;
 }
 
 function NavbarLogo() {
@@ -95,9 +103,13 @@ export default function Navbar({
   azulModerno,
   productos = [],
   onElegirProducto,
-  onVerTodos
+  onVerTodos,
+  cliente = null,
+  onAbrirPerfil,
+  onLogout
 }: NavbarProps) {
   const [menuAbierto, setMenuAbierto] = useState(false);
+  const [menuUsuario, setMenuUsuario] = useState(false);
   const [, setBuscando] = useState(false);
   const [senalApertura] = useState(0);
 
@@ -209,6 +221,73 @@ export default function Navbar({
           background-color: #27272A;
         }
 
+        .az-login-btn,
+        .az-user-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          height: 42px;
+          padding: 0 14px;
+          border-radius: 6px;
+          background-color: #18181B;
+          border: 1px solid #27272A;
+          color: #FFFFFF;
+          font-size: 0.84rem;
+          font-weight: 800;
+          cursor: pointer;
+          text-decoration: none;
+          transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
+        .az-login-btn:hover,
+        .az-user-btn:hover {
+          border-color: ${colorAcento};
+          background-color: #27272A;
+        }
+        .az-user-avatar {
+          width: 24px;
+          height: 24px;
+          border-radius: 50%;
+          object-fit: cover;
+          border: 1px solid #3F3F46;
+        }
+        .az-user-name {
+          max-width: 120px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .az-user-menu {
+          position: absolute;
+          top: calc(100% + 10px);
+          right: 0;
+          min-width: 210px;
+          background-color: #111114;
+          border: 1px solid #27272A;
+          border-radius: 10px;
+          box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+          padding: 8px;
+          z-index: 1002;
+        }
+        .az-user-menu button {
+          width: 100%;
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          padding: 10px 12px;
+          border: none;
+          border-radius: 7px;
+          background: transparent;
+          color: #E5E7EB;
+          font-size: 0.85rem;
+          font-weight: 700;
+          cursor: pointer;
+          text-align: left;
+        }
+        .az-user-menu button:hover {
+          background-color: #27272A;
+        }
+
         .az-drawer-item {
           width: 100%;
           display: flex;
@@ -244,6 +323,15 @@ export default function Navbar({
             width: 42px;
             padding: 0;
           }
+          .az-user-name,
+          .az-login-label {
+            display: none;
+          }
+          .az-login-btn,
+          .az-user-btn {
+            width: 42px;
+            padding: 0;
+          }
         }
 
         @media (max-width: 430px) {
@@ -251,7 +339,9 @@ export default function Navbar({
             width: 102px;
           }
           .az-menu-btn,
-          .az-cart-btn {
+          .az-cart-btn,
+          .az-login-btn,
+          .az-user-btn {
             width: 38px;
             height: 38px;
           }
@@ -306,8 +396,68 @@ export default function Navbar({
           )}
         </div>
 
-        {/* DERECHA: Carrito de Compras */}
-        <div style={{ justifySelf: 'end', flexShrink: 0 }}>
+        {/* DERECHA: Cuenta + Carrito de Compras */}
+        <div style={{ justifySelf: 'end', flexShrink: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
+          {cliente ? (
+            <div style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className="az-user-btn"
+                onClick={() => setMenuUsuario((prev) => !prev)}
+                aria-label="Mi cuenta"
+                aria-expanded={menuUsuario}
+                title={`${cliente.nombre || ''} ${cliente.apellido || ''}`.trim() || 'Mi cuenta'}
+              >
+                {cliente.avatar_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img className="az-user-avatar" src={cliente.avatar_url} alt="" />
+                ) : (
+                  <FaUserCircle size={20} />
+                )}
+                <span className="az-user-name">{cliente.nombre || 'Mi cuenta'}</span>
+              </button>
+
+              {menuUsuario && (
+                <div className="az-user-menu">
+                  <div style={{ padding: '8px 12px 10px', borderBottom: '1px solid #27272A', marginBottom: '6px' }}>
+                    <div style={{ color: '#FFFFFF', fontSize: '0.88rem', fontWeight: 800 }}>
+                      {`${cliente.nombre || ''} ${cliente.apellido || ''}`.trim() || 'Mi cuenta'}
+                    </div>
+                    <div style={{ color: '#9CA3AF', fontSize: '0.75rem', marginTop: '2px' }}>
+                      {cliente.email || 'Cliente web'}
+                    </div>
+                    <div style={{ color: '#22C55E', fontSize: '0.72rem', fontWeight: 800, marginTop: '6px' }}>
+                      ✓ Precios mayoristas
+                      {Number(cliente.descuento_especial) > 0 ? ` · ${cliente.descuento_especial}% extra` : ''}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuUsuario(false);
+                      onAbrirPerfil?.();
+                    }}
+                  >
+                    <FaIdBadge size={14} /> Mis datos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuUsuario(false);
+                      onLogout?.();
+                    }}
+                  >
+                    <FaSignOutAlt size={14} /> Cerrar sesión
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <a className="az-login-btn" href="/api/auth/google" title="Ingresar con Google">
+              <FaGoogle size={14} /> <span className="az-login-label">Ingresar</span>
+            </a>
+          )}
+
           <button
             type="button"
             className="az-cart-btn"
@@ -402,6 +552,54 @@ export default function Navbar({
                 );
               })}
             </ul>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                flexWrap: 'wrap',
+                marginTop: '4px'
+              }}
+            >
+              {cliente ? (
+                <>
+                  <span style={{ fontSize: '0.84rem', color: '#E5E7EB', fontWeight: 700 }}>
+                    {cliente.nombre || 'Mi cuenta'} · Mayorista
+                  </span>
+                  <button
+                    type="button"
+                    className="az-drawer-item"
+                    style={{ width: 'auto', padding: '9px 14px', color: '#E5E7EB' }}
+                    onClick={() => {
+                      setMenuAbierto(false);
+                      onAbrirPerfil?.();
+                    }}
+                  >
+                    <FaIdBadge size={14} /> Mis datos
+                  </button>
+                  <button
+                    type="button"
+                    className="az-drawer-item"
+                    style={{ width: 'auto', padding: '9px 14px', color: '#E5E7EB' }}
+                    onClick={() => {
+                      setMenuAbierto(false);
+                      onLogout?.();
+                    }}
+                  >
+                    <FaSignOutAlt size={14} /> Cerrar sesión
+                  </button>
+                </>
+              ) : (
+                <a
+                  href="/api/auth/google"
+                  className="az-drawer-item"
+                  style={{ width: 'auto', textDecoration: 'none', color: '#E5E7EB' }}
+                >
+                  <FaGoogle size={14} /> Ingresar con Google (precio mayorista)
+                </a>
+              )}
+            </div>
 
             <div
               style={{
