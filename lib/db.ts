@@ -12,10 +12,10 @@ let clienteCache: SupabaseClient | null = null;
 export function getSupabaseServidor(): SupabaseClient {
   if (clienteCache) return clienteCache;
 
-  const url =
-    process.env.SUPABASE_INTERNAL_URL ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    'http://192.168.100.100:8012';
+  // Importante: el servidor siempre escribe contra el proxy interno. Si
+  // usáramos NEXT_PUBLIC_SUPABASE_URL (que puede ser el dominio público de la
+  // web) las escrituras volverían a entrar por `proxy.ts` y serían bloqueadas.
+  const url = process.env.SUPABASE_INTERNAL_URL || 'http://192.168.100.100:8012';
 
   const key =
     process.env.SUPABASE_SERVICE_KEY ||
