@@ -1245,7 +1245,7 @@ export default function AutoZoneMendoza() {
                     >
                       Distribución mayorista y minorista de productos para estética vehicular,
                       ceras, selladores, microfibras, parlantes, estéreos, subwoofers, luces Cree LED
-                      y accesorios para detailers, lavaderos, autoradios y entusiastas.
+                      y accesorios para detailers, lavaderos, car audio y entusiastas.
                     </p>
 
                     <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', marginBottom: '36px' }}>
@@ -1328,26 +1328,16 @@ export default function AutoZoneMendoza() {
                     }}
                   >
                     <div>
-                      <span
-                        style={{
-                          color: '#DC2626',
-                          fontSize: '0.75rem',
-                          fontWeight: 900,
-                          letterSpacing: '0.14em',
-                          textTransform: 'uppercase'
-                        }}
-                      >
-                        Destacados & Recién Llegados
-                      </span>
+
                       <h2
                         style={{
                           fontSize: 'clamp(1.55rem, 3vw, 2.1rem)',
                           fontWeight: 900,
-                          color: '#09090B',
+                          color: '#070707',
                           margin: '6px 0 0'
                         }}
                       >
-                        Últimos Ingresos y Destacados
+                        NOVEDADES
                       </h2>
                     </div>
 
@@ -1626,7 +1616,7 @@ export default function AutoZoneMendoza() {
                     {
                       icon: <FaPercent size={22} color="#DC2626" />,
                       titulo: 'Precios Mayoristas',
-                      desc: 'Condiciones especiales para lavaderos, autoradios y comercios.'
+                      desc: 'Condiciones especiales para lavaderos, car audio y comercios.'
                     },
                     {
                       icon: <FaAward size={22} color="#DC2626" />,
@@ -1713,16 +1703,7 @@ export default function AutoZoneMendoza() {
                       >
                         Líneas de Productos
                       </span>
-                      <h2
-                        style={{
-                          fontSize: 'clamp(1.6rem, 3vw, 2.2rem)',
-                          fontWeight: 900,
-                          color: '#09090B',
-                          margin: '6px 0 0'
-                        }}
-                      >
-                        Explorá por Categoría
-                      </h2>
+                      
                     </div>
 
                     <button
@@ -1984,7 +1965,7 @@ export default function AutoZoneMendoza() {
                 </section>
               )}
 
-              {/* 5. BANNER EXCLUSIVO MAYORISTAS / DETAILERS / LAVADEROS / AUTORADIOS */}
+              {/* 5. BANNER EXCLUSIVO MAYORISTAS / DETAILERS / LAVADEROS / CAR AUDIO */}
               <section
                 style={{
                   maxWidth: '1280px',
@@ -2031,7 +2012,7 @@ export default function AutoZoneMendoza() {
                         lineHeight: 1.18
                       }}
                     >
-                      ¿Tenés Lavadero, Taller de Detailing, Autoradio o Comercio?
+                      ¿Tenés Lavadero, Taller de Detailing, Car Audio o Comercio?
                     </h2>
                     <p
                       style={{
@@ -2042,7 +2023,7 @@ export default function AutoZoneMendoza() {
                       }}
                     >
                       Accedé a nuestra lista mayorista con descuentos por volumen en productos de
-                      estética vehicular, audio automotor y kits Cree LED para equipar tu negocio.
+                      estética vehicular, car audio y kits Cree LED para equipar tu negocio.
                     </p>
                   </div>
 
